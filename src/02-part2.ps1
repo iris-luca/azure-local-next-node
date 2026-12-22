@@ -42,17 +42,25 @@ function Assert-Prepared($Plan) {
 }
 
 # Which port of this server belongs to which port of the current node: the one with the same chip in the same place. When the
-# places are numbered in another way here, the ports are matched in their order; By says which of the two it was. When
-# the cards differ, there is no match at all, and the ports of this server keep their names.
+# places are numbered in another way here, or a card does not tell its place, the ports are matched in their order (chip,
+# place, hardware address); By says which of the two it was. When the cards differ, there is no match at all, and the
+# ports of this server keep their names.
 function Get-PortMap($Plan, $Ports) {
     $old = @($Plan.ports | Where-Object { "$($_.chip)" }); $new = @($Ports | Where-Object { $_.Chip })
+    if ($old.Count -eq 0 -or $new.Count -eq 0) { return @() }
     $map = foreach ($port in $old) {
-        $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -eq $port.place })[0]
+        $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -match '\d' -and $_.Place -eq $port.place })[0]
         if ($same) { New-Row ([ordered]@{ Planned = "$($port.name)"; Roles = @($port.roles); Port = $same; By = 'place' }) }
     }
-    if (@($map).Count -eq $old.Count) { return @($map) }
-    $order = { "$($_.chip)"; ("$($_.place)" -split ':' | ForEach-Object { ([string](ConvertTo-Whole $_)).PadLeft(6, '0') }) -join ':' }
-    $old = @($old | Sort-Object { "$($_.chip) $((& $order)[1])" }); $new = @($new | Sort-Object { "$($_.Chip) $((& $order)[1])" })
+    # each port of the new node belongs to one planned name only
+    $found = @($map | Where-Object { $_ } | ForEach-Object { $_.Port.Index } | Sort-Object -Unique).Count
+    if ($found -eq $old.Count) { return @($map) }
+    $order = {
+        $one = $_
+        $place = ("$($one.place)" -split ':' | ForEach-Object { ([string](ConvertTo-Whole $_)).PadLeft(6, '0') }) -join ':'
+        "$($one.chip) $place $($one.mac)"
+    }
+    $old = @($old | Sort-Object $order); $new = @($new | Sort-Object $order)
     if ((@($old | ForEach-Object { $_.chip }) -join ',') -ne (@($new | ForEach-Object { $_.Chip }) -join ',')) { return @() }
     return @(foreach ($i in 0..($old.Count - 1)) {
             New-Row ([ordered]@{ Planned = "$($old[$i].name)"; Roles = @($old[$i].roles); Port = $new[$i]; By = 'order' })
@@ -72,11 +80,12 @@ function Get-MainPort($Plan, $Ports, $Map) {
     return $may[0]
 }
 
-# The ports that carry the VLAN tag of the management network: every management port, else only the port of the address.
-function Get-VlanPorts($Map, $Main) {
-    $all = @($Map | Where-Object { @($_.Roles) -contains 'Management' } | ForEach-Object { $_.Port })
-    if ($all.Count -gt 0) { return $all }
-    return @($Main)
+# The VLAN tag that a port should have: the one of the management network on the port of the address and on every other
+# management port, and none on all the others.
+function Get-PlannedVlan($Plan, $Map, $Main, $Port) {
+    $tagged = @($Map | Where-Object { @($_.Roles) -contains 'Management' } | ForEach-Object { $_.Port.Index }) + $Main.Index
+    if ($tagged -contains $Port.Index) { return [int]$Plan.new.vlan }
+    return 0
 }
 
 # Everything that is not yet as planned: what it is, how it is now, how it is planned. Part 3 sets exactly these.
@@ -88,7 +97,7 @@ function Get-Gaps($Plan, $Ports, $Map, $Main) {
     }
     & $row 'name' 'Computer name' $env:COMPUTERNAME $new.name
     foreach ($m in @($Map)) { & $row 'ports' "Name of port $($m.Port.Mac)" $m.Port.Name $m.Planned }
-    foreach ($port in @(Get-VlanPorts $Map $Main | Where-Object { $_ })) { & $row 'network' "VLAN of $($port.Name)" $port.Vlan $new.vlan }
+    foreach ($port in @($Ports)) { & $row 'network' "VLAN of $($port.Name)" $port.Vlan (Get-PlannedVlan $Plan $Map $Main $port) }
     $ips = @(Get-NetIPAddress -InterfaceIndex $Main.Index -AddressFamily IPv4 @Quiet |
             ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength) $("$($_.PrefixOrigin)".ToLower())" })
     & $row 'network' "Address of $($Main.Name)" ($ips -join ', ') "$($new.address)/$($net.prefix) manual"
@@ -105,7 +114,7 @@ function Get-Gaps($Plan, $Ports, $Map, $Main) {
 }
 
 # The ports of this server, each with the port of the current node that it belongs to.
-function Show-Ports($Ports, $Map) {
+function Show-Ports($Plan, $Ports, $Map) {
     $number = 0
     Write-Rows @($Ports | ForEach-Object {
             $number++; $port = $_
@@ -113,8 +122,12 @@ function Show-Ports($Ports, $Map) {
             New-Row ([ordered]@{ No = $number; 'Port now' = $port.Name; 'Planned name' = "$($m.Planned)"; Carries = (@($m.Roles) -join ', ')
                 Link = $(if ($port.Link) { $port.Speed } else { 'no link' }); Hardware = $port.Mac; Card = $port.Card })
         })
+    $lost = @($Plan.ports | ForEach-Object { "$($_.name)" } | Where-Object { @($Map | ForEach-Object { $_.Planned }) -notcontains $_ })
     if (@($Map).Count -eq 0) {
         Write-Note 'The network cards of this server are not the same as in the current node. The ports keep their names.'
+    }
+    elseif ($lost.Count -gt 0) {
+        Write-Note "No port of this server was found for $($lost -join ', '). The ports without a planned name keep their names."
     }
     if (@($Map | Where-Object { $_.By -eq 'order' }).Count -gt 0) {
         Write-Note ('The cards sit in other places here, so the ports were matched in their order. ' +
@@ -137,7 +150,7 @@ function Invoke-Part2 {
     $map = @(Get-PortMap $plan $ports)
     $main = Get-MainPort $plan $ports $map
     Write-Head 'Its network ports'
-    Show-Ports $ports $map
+    Show-Ports $plan $ports $map
     if (-not $main) { throw 'no network port of this server has a link. Check the cables and the switch ports' }
     $gaps = @(Get-Gaps $plan $ports $map $main)
     Write-Head 'What differs from the plan'

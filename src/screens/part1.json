@@ -155,6 +155,16 @@
         "typed":  null
     },
     {
+        "color":  "Yellow",
+        "text":  "  NOTE  Take no address from the range that was reserved for the current cluster when it was deployed. Some of",
+        "typed":  null
+    },
+    {
+        "color":  "Yellow",
+        "text":  "        those addresses do not answer, so they only look free.",
+        "typed":  null
+    },
+    {
         "color":  "",
         "text":  "  ? Computer name of the new node [NODE05]: ",
         "typed":  ""

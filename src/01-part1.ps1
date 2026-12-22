@@ -65,7 +65,7 @@ function Read-OldPorts($Intents) {
         $rdma = [bool](Get-NetAdapterRdma -Name $port.Name @Quiet).Enabled
         $code = "$(@(Get-NetAdapterAdvancedProperty -Name $port.Name -RegistryKeyword '*NetworkDirectTechnology' @Quiet)[0].RegistryValue)"
         $rdmaKind = "$(@{ '1' = 'iWARP'; '3' = 'RoCE'; '4' = 'RoCEv2' }[$code])"
-        New-Row ([ordered]@{ name = $port.Name; card = $port.Card; chip = $port.Chip; place = $port.Place
+        New-Row ([ordered]@{ name = $port.Name; card = $port.Card; chip = $port.Chip; place = $port.Place; mac = $port.Mac
             link = $port.Link; speed = $port.Speed
             maker = $port.Maker; driver = $port.Driver; jumbo = $jumbo; rdma = $rdma; rdmaKind = $rdmaKind
             roles = @($mine | ForEach-Object { $_.types } | Where-Object { $_ }) })
@@ -125,12 +125,9 @@ function Read-OldVms($Nodes) {
 # Where this cluster is registered in Azure, and the proxy through which this node reaches Azure (empty = none).
 function Read-OldAzure {
     $ErrorActionPreference = 'Continue'
-    $agent = $null
+    $agent = Get-ArcAgent
     $proxy = "$((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' @Quiet).HTTPS_PROXY)"
-    if (Test-Path $ArcAgent) {
-        $agent = Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }
-        if (-not $proxy) { $proxy = "$(Read-Try { & $ArcAgent config get proxy.url 2>$null })".Trim() }
-    }
+    if (-not $proxy -and (Test-Path $ArcAgent)) { $proxy = "$(Read-Try { & $ArcAgent config get proxy.url 2>$null })".Trim() }
     if ($proxy -notmatch '^https?://') { $proxy = '' }
     return New-Row ([ordered]@{ tenant = "$($agent.tenantId)"; subscription = "$($agent.subscriptionId)"; group = "$($agent.resourceGroup)"
         region = "$($agent.location)"; proxy = $proxy })
@@ -215,9 +212,14 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
     }
 }
 
-# All questions about the new node. $Before holds the answers of an earlier run: they are proposed again.
+# All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs
+# part 1 a second time and only presses Enter gets the same plan.
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
+    $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'
+    if ($Before) { Write-Say 'There is a plan already. The values in [ ] are the answers that you gave then.' }
+    Write-Note ('Take no address from the range that was reserved for the current cluster when it was deployed. ' +
+        'Some of those addresses do not answer, so they only look free.')
     $names = @($Network.nodes | ForEach-Object { $_.name }) + $Cluster
     $taken = @(@($Network.nodes | ForEach-Object { $_.address }) + @($Network.shared) + $Network.gateway + @($Network.dns) |
             Where-Object { $_ })
@@ -225,7 +227,7 @@ function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     if (-not $idea) { $idea = Get-NameProposal @($Network.nodes | ForEach-Object { $_.name }) }
     $name = Read-NewName 'Computer name of the new node' $idea $names
     $address = Read-NewAddress 'Fixed address of the new node' "$($Before.address)" $Network $taken
-    do { $vlan = Read-Text 'VLAN tag of the management network (0 = none)' "$($Network.vlan)" }
+    do { $vlan = Read-Text 'VLAN tag of the management network (0 = none)' (& $earlier 'vlan' $Network.vlan) }
     until ($vlan -match '^\d{1,4}$' -and [int]$vlan -le 4094)
     $new = Read-NewName 'Name of the new cluster (Enter = decide later)' "$($Before.cluster)" ($names + $name) -Open
     $ask = 'First of 6 free addresses in a row for the new cluster (Enter = decide later)'
@@ -233,18 +235,22 @@ function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $end = ''
     if ($start) { $end = ConvertFrom-IpNumber ((ConvertTo-IpNumber $start) + 5) }
     $id = '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
-    $tenant = Read-Value 'Azure tenant ID' $Azure.tenant $id
-    $subscription = Read-Value 'Azure subscription ID' $Azure.subscription $id
-    $region = (Read-Value 'Azure region' $Azure.region '^[A-Za-z0-9 ]{4,30}$').ToLower() -replace '\s', ''
+    $tenant = Read-Value 'Azure tenant ID' (& $earlier 'tenant' $Azure.tenant) $id
+    $subscription = Read-Value 'Azure subscription ID' (& $earlier 'subscription' $Azure.subscription) $id
+    $region = (Read-Value 'Azure region' (& $earlier 'region' $Azure.region) '^[A-Za-z0-9 ]{4,30}$').ToLower() -replace '\s', ''
     $group = "$($Before.group)"
     if (-not $group) { $group = "rg-$(if ($new) { $new } else { $name })".ToLower() }
     $current = "$($Azure.group)"
     if (-not $current) { $current = 'a group that could not be read' }
     $group = Read-Value "Resource group for the NEW cluster (the current cluster is in $current)" $group '^[\w().-]{0,89}[\w()-]$'
-    $shown = "$($Azure.proxy)"
+    $shown = & $earlier 'proxy' $Azure.proxy
     if (-not $shown) { $shown = 'none' }
     $proxy = Read-Value 'Proxy to the internet, such as http://proxy:8080, or none' $shown '^(none|https?://\S+)$'
     if ($proxy -eq 'none') { $proxy = '' }
+    if ($proxy -and -not $new) {
+        Write-Note ('With a proxy, part 6 needs the name of the new cluster. When you have decided it, run part 1 again and ' +
+            'copy the plan to the new node.')
+    }
     return New-Row ([ordered]@{ name = $name; address = $address; vlan = [int]$vlan; cluster = $new; rangeStart = $start; rangeEnd = $end
         tenant = $tenant; subscription = $subscription; region = $region; group = $group; proxy = $proxy })
 }
@@ -354,7 +360,7 @@ function Invoke-Part1 {
     if ($intents.Count -eq 0) { Write-Note 'No network intent could be read. What each port carries is not in the plan then.' }
     $network = Read-OldNetwork $intents
     $plan = New-Row ([ordered]@{ about = 'The plan for the new node. AzLocal-NextNode.ps1, part 1, wrote it. It holds no password.'
-        written = [datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC'
+        written = Get-Stamp
         old = New-Row ([ordered]@{ cluster = "$((Get-Cluster).Name)"; node = $env:COMPUTERNAME; domain = "$($system.Domain)"
             model = "$($system.Model)"
             serial = "$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim(); memoryGB = [long]($system.TotalPhysicalMemory / 1GB)

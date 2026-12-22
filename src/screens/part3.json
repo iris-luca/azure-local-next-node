@@ -181,7 +181,7 @@
     },
     {
         "color":  "Green",
-        "text":  "  OK    pNIC01 has the address 10.20.30.15. No other port has one.",
+        "text":  "  OK    pNIC01 has the address 10.20.30.15. No other port of the table has one.",
         "typed":  null
     },
     {

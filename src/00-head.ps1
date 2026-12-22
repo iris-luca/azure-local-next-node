@@ -129,8 +129,13 @@ function Read-Text([string]$Question, [string]$Proposal = '') {
     try { $Host.UI.RawUI.FlushInputBuffer() } catch { $null = $_ }
     $shown = ''
     if ($Proposal) { $shown = " [$Proposal]" }
-    $typed = "$(Read-Host "  ? $Question$shown")".Trim()
-    if ($typed) { return $typed }
+    $typed = Read-Host "  ? $Question$shown"
+    # Enter gives an empty text. A window without a keyboard gives nothing at all, and asking again would never end.
+    if ($null -eq $typed) {
+        throw ('this window passes no keys on to the script, as in a PowerShell session over the network. ' +
+            'Sign in at the console of the server or with Remote Desktop, and start the part there')
+    }
+    if ("$typed".Trim()) { return "$typed".Trim() }
     return $Proposal
 }
 
@@ -139,6 +144,9 @@ function Confirm-Change([string]$Question) { return ((Read-Text "$Question Type 
 
 # A read that may fail: then the value of $Else.
 function Read-Try([scriptblock]$Read, $Else = $null) { try { & $Read } catch { $Else } }
+
+# The time now in UTC, written the same way in every language of Windows.
+function Get-Stamp { return ([datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture) + ' UTC') }
 
 # A number out of any text, 0 when there is none.
 function ConvertTo-Whole($Value) { return [int]("$Value" -as [int]) }
@@ -198,9 +206,9 @@ function Get-PortList {
         $place["$($card.Name)"] = $spot -join ':'
     }
     foreach ($port in @(Get-NetAdapter -Physical | Sort-Object Name)) {
-        if ("$($port.PnPDeviceID)" -like 'USB\*' -or "$($port.InterfaceDescription)" -match 'NDIS|USB') { continue }
-        $chip = ''
-        if ("$($port.PnPDeviceID)" -match 'VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}') { $chip = $Matches[0] }
+        if ("$($port.PnPDeviceID)" -like 'USB\*' -or "$($port.InterfaceDescription)" -match 'Remote NDIS|USB') { continue }
+        $chip = ''   # most cards name it as VEN_15B3&DEV_1017, those of QLogic and Marvell as PCI_80701077
+        if ("$($port.PnPDeviceID)" -match 'VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}|PCI_[0-9A-F]{8}') { $chip = $Matches[0] }
         New-Row ([ordered]@{ Name = "$($port.Name)"; Card = ("$($port.InterfaceDescription)" -replace '\s*#\d+$', '').Trim(); Chip = $chip
             Place = "$($place["$($port.Name)"])"; Link = ("$($port.Status)" -eq 'Up'); Speed = "$($port.LinkSpeed)"
             Mac = "$($port.MacAddress)"; Vlan = (ConvertTo-Whole $port.VlanID); Index = [int]$port.ifIndex
@@ -215,9 +223,17 @@ function Get-DhcpPorts($Ports) {
     return @($Ports | Where-Object { $_.Link -and $dhcp -contains $_.Index } | ForEach-Object { $_.Name })
 }
 
-# The state of the Azure Arc agent on this server, such as Connected; nothing when there is no agent.
-function Get-ArcState {
+# What the agent of Azure Arc on this server says about itself; nothing when there is no agent.
+function Get-ArcAgent {
     $ErrorActionPreference = 'Continue'
-    if (Test-Path $ArcAgent) { return "$((Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }).status)" }
+    if (Test-Path $ArcAgent) { return (Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }) }
+}
+
+# Where this server is registered in Azure, and the state of its agent, such as Connected; nothing when it is not registered.
+function Get-ArcPlace {
+    $agent = Get-ArcAgent
+    if (-not "$($agent.subscriptionId)") { return }
+    return New-Row ([ordered]@{ State = "$($agent.status)"; Subscription = "$($agent.subscriptionId)"; Group = "$($agent.resourceGroup)"
+        Region = "$($agent.location)" })
 }
 #endregion

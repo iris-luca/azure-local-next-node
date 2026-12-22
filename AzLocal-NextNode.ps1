@@ -129,8 +129,13 @@ function Read-Text([string]$Question, [string]$Proposal = '') {
     try { $Host.UI.RawUI.FlushInputBuffer() } catch { $null = $_ }
     $shown = ''
     if ($Proposal) { $shown = " [$Proposal]" }
-    $typed = "$(Read-Host "  ? $Question$shown")".Trim()
-    if ($typed) { return $typed }
+    $typed = Read-Host "  ? $Question$shown"
+    # Enter gives an empty text. A window without a keyboard gives nothing at all, and asking again would never end.
+    if ($null -eq $typed) {
+        throw ('this window passes no keys on to the script, as in a PowerShell session over the network. ' +
+            'Sign in at the console of the server or with Remote Desktop, and start the part there')
+    }
+    if ("$typed".Trim()) { return "$typed".Trim() }
     return $Proposal
 }
 
@@ -139,6 +144,9 @@ function Confirm-Change([string]$Question) { return ((Read-Text "$Question Type 
 
 # A read that may fail: then the value of $Else.
 function Read-Try([scriptblock]$Read, $Else = $null) { try { & $Read } catch { $Else } }
+
+# The time now in UTC, written the same way in every language of Windows.
+function Get-Stamp { return ([datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture) + ' UTC') }
 
 # A number out of any text, 0 when there is none.
 function ConvertTo-Whole($Value) { return [int]("$Value" -as [int]) }
@@ -198,9 +206,9 @@ function Get-PortList {
         $place["$($card.Name)"] = $spot -join ':'
     }
     foreach ($port in @(Get-NetAdapter -Physical | Sort-Object Name)) {
-        if ("$($port.PnPDeviceID)" -like 'USB\*' -or "$($port.InterfaceDescription)" -match 'NDIS|USB') { continue }
-        $chip = ''
-        if ("$($port.PnPDeviceID)" -match 'VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}') { $chip = $Matches[0] }
+        if ("$($port.PnPDeviceID)" -like 'USB\*' -or "$($port.InterfaceDescription)" -match 'Remote NDIS|USB') { continue }
+        $chip = ''   # most cards name it as VEN_15B3&DEV_1017, those of QLogic and Marvell as PCI_80701077
+        if ("$($port.PnPDeviceID)" -match 'VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}|PCI_[0-9A-F]{8}') { $chip = $Matches[0] }
         New-Row ([ordered]@{ Name = "$($port.Name)"; Card = ("$($port.InterfaceDescription)" -replace '\s*#\d+$', '').Trim(); Chip = $chip
             Place = "$($place["$($port.Name)"])"; Link = ("$($port.Status)" -eq 'Up'); Speed = "$($port.LinkSpeed)"
             Mac = "$($port.MacAddress)"; Vlan = (ConvertTo-Whole $port.VlanID); Index = [int]$port.ifIndex
@@ -215,10 +223,18 @@ function Get-DhcpPorts($Ports) {
     return @($Ports | Where-Object { $_.Link -and $dhcp -contains $_.Index } | ForEach-Object { $_.Name })
 }
 
-# The state of the Azure Arc agent on this server, such as Connected; nothing when there is no agent.
-function Get-ArcState {
+# What the agent of Azure Arc on this server says about itself; nothing when there is no agent.
+function Get-ArcAgent {
     $ErrorActionPreference = 'Continue'
-    if (Test-Path $ArcAgent) { return "$((Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }).status)" }
+    if (Test-Path $ArcAgent) { return (Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }) }
+}
+
+# Where this server is registered in Azure, and the state of its agent, such as Connected; nothing when it is not registered.
+function Get-ArcPlace {
+    $agent = Get-ArcAgent
+    if (-not "$($agent.subscriptionId)") { return }
+    return New-Row ([ordered]@{ State = "$($agent.status)"; Subscription = "$($agent.subscriptionId)"; Group = "$($agent.resourceGroup)"
+        Region = "$($agent.location)" })
 }
 #endregion
 
@@ -289,7 +305,7 @@ function Read-OldPorts($Intents) {
         $rdma = [bool](Get-NetAdapterRdma -Name $port.Name @Quiet).Enabled
         $code = "$(@(Get-NetAdapterAdvancedProperty -Name $port.Name -RegistryKeyword '*NetworkDirectTechnology' @Quiet)[0].RegistryValue)"
         $rdmaKind = "$(@{ '1' = 'iWARP'; '3' = 'RoCE'; '4' = 'RoCEv2' }[$code])"
-        New-Row ([ordered]@{ name = $port.Name; card = $port.Card; chip = $port.Chip; place = $port.Place
+        New-Row ([ordered]@{ name = $port.Name; card = $port.Card; chip = $port.Chip; place = $port.Place; mac = $port.Mac
             link = $port.Link; speed = $port.Speed
             maker = $port.Maker; driver = $port.Driver; jumbo = $jumbo; rdma = $rdma; rdmaKind = $rdmaKind
             roles = @($mine | ForEach-Object { $_.types } | Where-Object { $_ }) })
@@ -349,12 +365,9 @@ function Read-OldVms($Nodes) {
 # Where this cluster is registered in Azure, and the proxy through which this node reaches Azure (empty = none).
 function Read-OldAzure {
     $ErrorActionPreference = 'Continue'
-    $agent = $null
+    $agent = Get-ArcAgent
     $proxy = "$((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' @Quiet).HTTPS_PROXY)"
-    if (Test-Path $ArcAgent) {
-        $agent = Read-Try { & $ArcAgent show -j 2>$null | Out-String | ConvertFrom-Json }
-        if (-not $proxy) { $proxy = "$(Read-Try { & $ArcAgent config get proxy.url 2>$null })".Trim() }
-    }
+    if (-not $proxy -and (Test-Path $ArcAgent)) { $proxy = "$(Read-Try { & $ArcAgent config get proxy.url 2>$null })".Trim() }
     if ($proxy -notmatch '^https?://') { $proxy = '' }
     return New-Row ([ordered]@{ tenant = "$($agent.tenantId)"; subscription = "$($agent.subscriptionId)"; group = "$($agent.resourceGroup)"
         region = "$($agent.location)"; proxy = $proxy })
@@ -439,9 +452,14 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
     }
 }
 
-# All questions about the new node. $Before holds the answers of an earlier run: they are proposed again.
+# All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs
+# part 1 a second time and only presses Enter gets the same plan.
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
+    $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'
+    if ($Before) { Write-Say 'There is a plan already. The values in [ ] are the answers that you gave then.' }
+    Write-Note ('Take no address from the range that was reserved for the current cluster when it was deployed. ' +
+        'Some of those addresses do not answer, so they only look free.')
     $names = @($Network.nodes | ForEach-Object { $_.name }) + $Cluster
     $taken = @(@($Network.nodes | ForEach-Object { $_.address }) + @($Network.shared) + $Network.gateway + @($Network.dns) |
             Where-Object { $_ })
@@ -449,7 +467,7 @@ function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     if (-not $idea) { $idea = Get-NameProposal @($Network.nodes | ForEach-Object { $_.name }) }
     $name = Read-NewName 'Computer name of the new node' $idea $names
     $address = Read-NewAddress 'Fixed address of the new node' "$($Before.address)" $Network $taken
-    do { $vlan = Read-Text 'VLAN tag of the management network (0 = none)' "$($Network.vlan)" }
+    do { $vlan = Read-Text 'VLAN tag of the management network (0 = none)' (& $earlier 'vlan' $Network.vlan) }
     until ($vlan -match '^\d{1,4}$' -and [int]$vlan -le 4094)
     $new = Read-NewName 'Name of the new cluster (Enter = decide later)' "$($Before.cluster)" ($names + $name) -Open
     $ask = 'First of 6 free addresses in a row for the new cluster (Enter = decide later)'
@@ -457,18 +475,22 @@ function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $end = ''
     if ($start) { $end = ConvertFrom-IpNumber ((ConvertTo-IpNumber $start) + 5) }
     $id = '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
-    $tenant = Read-Value 'Azure tenant ID' $Azure.tenant $id
-    $subscription = Read-Value 'Azure subscription ID' $Azure.subscription $id
-    $region = (Read-Value 'Azure region' $Azure.region '^[A-Za-z0-9 ]{4,30}$').ToLower() -replace '\s', ''
+    $tenant = Read-Value 'Azure tenant ID' (& $earlier 'tenant' $Azure.tenant) $id
+    $subscription = Read-Value 'Azure subscription ID' (& $earlier 'subscription' $Azure.subscription) $id
+    $region = (Read-Value 'Azure region' (& $earlier 'region' $Azure.region) '^[A-Za-z0-9 ]{4,30}$').ToLower() -replace '\s', ''
     $group = "$($Before.group)"
     if (-not $group) { $group = "rg-$(if ($new) { $new } else { $name })".ToLower() }
     $current = "$($Azure.group)"
     if (-not $current) { $current = 'a group that could not be read' }
     $group = Read-Value "Resource group for the NEW cluster (the current cluster is in $current)" $group '^[\w().-]{0,89}[\w()-]$'
-    $shown = "$($Azure.proxy)"
+    $shown = & $earlier 'proxy' $Azure.proxy
     if (-not $shown) { $shown = 'none' }
     $proxy = Read-Value 'Proxy to the internet, such as http://proxy:8080, or none' $shown '^(none|https?://\S+)$'
     if ($proxy -eq 'none') { $proxy = '' }
+    if ($proxy -and -not $new) {
+        Write-Note ('With a proxy, part 6 needs the name of the new cluster. When you have decided it, run part 1 again and ' +
+            'copy the plan to the new node.')
+    }
     return New-Row ([ordered]@{ name = $name; address = $address; vlan = [int]$vlan; cluster = $new; rangeStart = $start; rangeEnd = $end
         tenant = $tenant; subscription = $subscription; region = $region; group = $group; proxy = $proxy })
 }
@@ -578,7 +600,7 @@ function Invoke-Part1 {
     if ($intents.Count -eq 0) { Write-Note 'No network intent could be read. What each port carries is not in the plan then.' }
     $network = Read-OldNetwork $intents
     $plan = New-Row ([ordered]@{ about = 'The plan for the new node. AzLocal-NextNode.ps1, part 1, wrote it. It holds no password.'
-        written = [datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC'
+        written = Get-Stamp
         old = New-Row ([ordered]@{ cluster = "$((Get-Cluster).Name)"; node = $env:COMPUTERNAME; domain = "$($system.Domain)"
             model = "$($system.Model)"
             serial = "$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim(); memoryGB = [long]($system.TotalPhysicalMemory / 1GB)
@@ -648,17 +670,25 @@ function Assert-Prepared($Plan) {
 }
 
 # Which port of this server belongs to which port of the current node: the one with the same chip in the same place. When the
-# places are numbered in another way here, the ports are matched in their order; By says which of the two it was. When
-# the cards differ, there is no match at all, and the ports of this server keep their names.
+# places are numbered in another way here, or a card does not tell its place, the ports are matched in their order (chip,
+# place, hardware address); By says which of the two it was. When the cards differ, there is no match at all, and the
+# ports of this server keep their names.
 function Get-PortMap($Plan, $Ports) {
     $old = @($Plan.ports | Where-Object { "$($_.chip)" }); $new = @($Ports | Where-Object { $_.Chip })
+    if ($old.Count -eq 0 -or $new.Count -eq 0) { return @() }
     $map = foreach ($port in $old) {
-        $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -eq $port.place })[0]
+        $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -match '\d' -and $_.Place -eq $port.place })[0]
         if ($same) { New-Row ([ordered]@{ Planned = "$($port.name)"; Roles = @($port.roles); Port = $same; By = 'place' }) }
     }
-    if (@($map).Count -eq $old.Count) { return @($map) }
-    $order = { "$($_.chip)"; ("$($_.place)" -split ':' | ForEach-Object { ([string](ConvertTo-Whole $_)).PadLeft(6, '0') }) -join ':' }
-    $old = @($old | Sort-Object { "$($_.chip) $((& $order)[1])" }); $new = @($new | Sort-Object { "$($_.Chip) $((& $order)[1])" })
+    # each port of the new node belongs to one planned name only
+    $found = @($map | Where-Object { $_ } | ForEach-Object { $_.Port.Index } | Sort-Object -Unique).Count
+    if ($found -eq $old.Count) { return @($map) }
+    $order = {
+        $one = $_
+        $place = ("$($one.place)" -split ':' | ForEach-Object { ([string](ConvertTo-Whole $_)).PadLeft(6, '0') }) -join ':'
+        "$($one.chip) $place $($one.mac)"
+    }
+    $old = @($old | Sort-Object $order); $new = @($new | Sort-Object $order)
     if ((@($old | ForEach-Object { $_.chip }) -join ',') -ne (@($new | ForEach-Object { $_.Chip }) -join ',')) { return @() }
     return @(foreach ($i in 0..($old.Count - 1)) {
             New-Row ([ordered]@{ Planned = "$($old[$i].name)"; Roles = @($old[$i].roles); Port = $new[$i]; By = 'order' })
@@ -678,11 +708,12 @@ function Get-MainPort($Plan, $Ports, $Map) {
     return $may[0]
 }
 
-# The ports that carry the VLAN tag of the management network: every management port, else only the port of the address.
-function Get-VlanPorts($Map, $Main) {
-    $all = @($Map | Where-Object { @($_.Roles) -contains 'Management' } | ForEach-Object { $_.Port })
-    if ($all.Count -gt 0) { return $all }
-    return @($Main)
+# The VLAN tag that a port should have: the one of the management network on the port of the address and on every other
+# management port, and none on all the others.
+function Get-PlannedVlan($Plan, $Map, $Main, $Port) {
+    $tagged = @($Map | Where-Object { @($_.Roles) -contains 'Management' } | ForEach-Object { $_.Port.Index }) + $Main.Index
+    if ($tagged -contains $Port.Index) { return [int]$Plan.new.vlan }
+    return 0
 }
 
 # Everything that is not yet as planned: what it is, how it is now, how it is planned. Part 3 sets exactly these.
@@ -694,7 +725,7 @@ function Get-Gaps($Plan, $Ports, $Map, $Main) {
     }
     & $row 'name' 'Computer name' $env:COMPUTERNAME $new.name
     foreach ($m in @($Map)) { & $row 'ports' "Name of port $($m.Port.Mac)" $m.Port.Name $m.Planned }
-    foreach ($port in @(Get-VlanPorts $Map $Main | Where-Object { $_ })) { & $row 'network' "VLAN of $($port.Name)" $port.Vlan $new.vlan }
+    foreach ($port in @($Ports)) { & $row 'network' "VLAN of $($port.Name)" $port.Vlan (Get-PlannedVlan $Plan $Map $Main $port) }
     $ips = @(Get-NetIPAddress -InterfaceIndex $Main.Index -AddressFamily IPv4 @Quiet |
             ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength) $("$($_.PrefixOrigin)".ToLower())" })
     & $row 'network' "Address of $($Main.Name)" ($ips -join ', ') "$($new.address)/$($net.prefix) manual"
@@ -711,7 +742,7 @@ function Get-Gaps($Plan, $Ports, $Map, $Main) {
 }
 
 # The ports of this server, each with the port of the current node that it belongs to.
-function Show-Ports($Ports, $Map) {
+function Show-Ports($Plan, $Ports, $Map) {
     $number = 0
     Write-Rows @($Ports | ForEach-Object {
             $number++; $port = $_
@@ -719,8 +750,12 @@ function Show-Ports($Ports, $Map) {
             New-Row ([ordered]@{ No = $number; 'Port now' = $port.Name; 'Planned name' = "$($m.Planned)"; Carries = (@($m.Roles) -join ', ')
                 Link = $(if ($port.Link) { $port.Speed } else { 'no link' }); Hardware = $port.Mac; Card = $port.Card })
         })
+    $lost = @($Plan.ports | ForEach-Object { "$($_.name)" } | Where-Object { @($Map | ForEach-Object { $_.Planned }) -notcontains $_ })
     if (@($Map).Count -eq 0) {
         Write-Note 'The network cards of this server are not the same as in the current node. The ports keep their names.'
+    }
+    elseif ($lost.Count -gt 0) {
+        Write-Note "No port of this server was found for $($lost -join ', '). The ports without a planned name keep their names."
     }
     if (@($Map | Where-Object { $_.By -eq 'order' }).Count -gt 0) {
         Write-Note ('The cards sit in other places here, so the ports were matched in their order. ' +
@@ -743,7 +778,7 @@ function Invoke-Part2 {
     $map = @(Get-PortMap $plan $ports)
     $main = Get-MainPort $plan $ports $map
     Write-Head 'Its network ports'
-    Show-Ports $ports $map
+    Show-Ports $plan $ports $map
     if (-not $main) { throw 'no network port of this server has a link. Check the cables and the switch ports' }
     $gaps = @(Get-Gaps $plan $ports $map $main)
     Write-Head 'What differs from the plan'
@@ -769,26 +804,38 @@ function Invoke-Part2 {
 #           3. restart, because Windows takes a new computer name only then
 
 # Gives the ports the names of the plan. Two ports may have to swap their names, and Windows does not allow the same
-# name twice. So every port gets a name of its own first and the planned name after that.
+# name twice. So every port gets a name of its own first (wait ...) and the planned name after that. Any other network
+# card that holds a planned name, such as the USB port of the iDRAC, gives it up.
 function Rename-Ports($Ports, $Map) {
     $todo = @($Map | Where-Object { $_.Port.Name -ne $_.Planned })
     $matched = @($Map | ForEach-Object { $_.Port.Index })
     $wanted = @($todo | ForEach-Object { $_.Planned })
-    foreach ($port in @($Ports | Where-Object { $matched -notcontains $_.Index -and $wanted -contains $_.Name })) {
-        Rename-NetAdapter -Name $port.Name -NewName "$($port.Name) (other)"
+    foreach ($card in @(Get-NetAdapter | Where-Object { $matched -notcontains [int]$_.ifIndex -and $wanted -contains "$($_.Name)" })) {
+        Rename-NetAdapter -Name $card.Name -NewName "$($card.Name) (other)"
+        foreach ($port in @($Ports | Where-Object { $_.Index -eq [int]$card.ifIndex })) { $port.Name = "$($card.Name) (other)" }
     }
-    foreach ($m in $todo) { Rename-NetAdapter -Name $m.Port.Name -NewName "wait $($m.Port.Mac)" }
-    foreach ($m in $todo) { Rename-NetAdapter -Name "wait $($m.Port.Mac)" -NewName $m.Planned; $m.Port.Name = $m.Planned }
+    foreach ($m in $todo) {
+        $wait = "wait $($m.Port.Mac)"   # a port has this name already when an earlier run ended half way
+        if ($m.Port.Name -ne $wait) { Rename-NetAdapter -Name $m.Port.Name -NewName $wait; $m.Port.Name = $wait }
+    }
+    foreach ($m in $todo) { Rename-NetAdapter -Name $m.Port.Name -NewName $m.Planned; $m.Port.Name = $m.Planned }
 }
 
-# Sets the VLAN tag on the management ports, takes DHCP and old addresses from every port, and gives the main port the
-# fixed address. Azure Local wants exactly one port with an address and one default gateway before the deployment.
+# Sets the VLAN tags, takes DHCP and old addresses from every port, and gives the main port the fixed address. Azure Local
+# wants exactly one port with an address and one default gateway before the deployment.
 function Set-NodeAddress($Plan, $Ports, $Map, $Main) {
     $new = $Plan.new; $net = $Plan.network
-    foreach ($port in @(Get-VlanPorts $Map $Main | Where-Object { $_.Vlan -ne [int]$new.vlan })) {
-        Set-NetAdapter -Name $port.Name -VlanID ([int]$new.vlan) -Confirm:$false
+    foreach ($port in @($Ports)) {
+        $vlan = Get-PlannedVlan $Plan $Map $Main $port
+        if ($port.Vlan -ne $vlan) { Set-NetAdapter -Name $port.Name -VlanID $vlan -Confirm:$false }
     }
-    foreach ($look in 1..15) { if ("$((Get-NetAdapter -InterfaceIndex $Main.Index).Status)" -eq 'Up') { break }; Start-Sleep -Seconds 2 }
+    # A new VLAN tag takes the link away for some seconds, and Windows takes no setting for a port without a link. So this
+    # waits until every port that had a link has it again.
+    $linked = @($Ports | Where-Object { $_.Link -or $_.Index -eq $Main.Index })
+    foreach ($look in 1..15) {
+        if (@($linked | Where-Object { "$((Get-NetAdapter -InterfaceIndex $_.Index).Status)" -ne 'Up' }).Count -eq 0) { break }
+        Start-Sleep -Seconds 2
+    }
     foreach ($port in @($Ports)) {
         Set-NetIPInterface -InterfaceIndex $port.Index -AddressFamily IPv4 -Dhcp Disabled @Quiet
     }
@@ -848,20 +895,28 @@ function Read-MainPort($Ports, $Found) {
 
 function Invoke-Part3 {
     $plan = Read-Plan
-    # wsmprovhost is the program behind a PowerShell session over the network. The new address would cut it off half way.
-    if ((Get-Process -Id $PID).ProcessName -eq 'wsmprovhost') {
-        throw 'this is a PowerShell session over the network. Start part 3 at the console of the server (iDRAC)'
+    # Windows runs everything that was started over the network in its session 0. A person at the console, or in a window of
+    # Remote Desktop, has a session of its own. The new address would cut a session over the network off half way.
+    if ((Get-Process -Id $PID).SessionId -eq 0) {
+        throw 'this is a session over the network, and the new address would cut it off. Start part 3 at the console of the server (iDRAC)'
     }
     $ports = @(Get-PortList)
     $map = @(Get-PortMap $plan $ports)
     Write-Head 'The network ports of this server'
-    Show-Ports $ports $map
+    Show-Ports $plan $ports $map
     $main = Read-MainPort $ports (Get-MainPort $plan $ports $map)
     $gaps = @(Get-Gaps $plan $ports $map $main)
     if ($gaps.Count -eq 0) {
         Write-Ok 'Everything is as planned. Nothing was changed.'
         Write-Say 'NEXT  part 4 wipes the data drives.'
         return
+    }
+    # Azure has taken over the name and the network when the server was registered. A change now would break the registration.
+    $fixed = @($gaps | Where-Object { $_.Group -in 'name', 'ports', 'network' } |
+            ForEach-Object { "$($_.Setting) is '$($_.Now)', planned '$($_.Planned)'" })
+    if ($fixed.Count -gt 0 -and (Get-ArcPlace)) {
+        throw ("this server is registered with Azure Arc already, so its name and its network must stay as they are. $($fixed -join '; '). " +
+            'Is this the right plan? Only a new installation of the operating system undoes the registration. Nothing was changed')
     }
     Write-Head 'This will be set'
     Write-Rows @($gaps | Select-Object Setting, Now, Planned)
@@ -877,7 +932,7 @@ function Invoke-Part3 {
     if ($groups -contains 'ports') { Rename-Ports $ports $map; Write-Ok 'The network ports have their planned names.' }
     if ($groups -contains 'network') {
         Set-NodeAddress $plan $ports $map $main
-        Write-Ok "$($main.Name) has the address $($plan.new.address). No other port has one."
+        Write-Ok "$($main.Name) has the address $($plan.new.address). No other port of the table has one."
     }
     if ($groups -contains 'time' -or $groups -contains 'network') { Set-NodeTime $plan }
     if ($groups -notcontains 'name') {
@@ -902,9 +957,10 @@ function Invoke-Part3 {
 # Changes   ERASES every data drive of this server. There is no way back
 # Why       the drives were part of the storage pool of the old cluster. Each still carries a piece of that pool and its
 #           configuration. The deployment takes only drives that are empty
-# Safety    it never touches the drive of the operating system, a boot card, a USB drive or a disk from a SAN. It
-#           refuses when the old cluster is not healthy, when the plan is older than a day, or when the wrong service
-#           tag is typed. It clears the drives for a new use. It is no certified erasure for drives that you give away.
+# Safety    it never touches the drive of the operating system, a boot card, a USB drive, or a disk of a SAN over iSCSI
+#           or Fibre Channel. It refuses when the old cluster is not healthy, when the plan is older than a day, when a
+#           disk may belong to a storage system outside of this server, or when the wrong service tag is typed. It
+#           clears the drives for a new use. It is no certified erasure for drives that you give away.
 
 # The data drives of this server and what is on them. A data drive is a drive inside the server (SAS, SATA, NVMe) that
 # does not hold the operating system.
@@ -920,23 +976,27 @@ function Get-DataDrives {
         if ("$($drive.BusType)" -notin 'SAS', 'SATA', 'NVMe', 'SCM', 'RAID') { continue }
         if ("$($drive.FriendlyName)" -match 'BOSS') { continue }
         $disk = Get-Disk -Number ([int]$drive.DeviceId) @Quiet
+        $old = "$($pool["$($drive.UniqueId)"])"
+        # Empty is a drive that a new pool can take. Windows names the reason when it cannot, also for a drive without partitions.
         $content = 'empty'
+        if (-not $drive.CanPool) { $content = "not free: $(@($drive.CannotPoolReason) -join ', ')" }
         if ($disk -and "$($disk.PartitionStyle)" -ne 'RAW') {
             $content = "$($disk.PartitionStyle), $($disk.NumberOfPartitions) partition(s)"
         }
-        if ($pool["$($drive.UniqueId)"]) { $content = "in the old pool $($pool["$($drive.UniqueId)"])" }
+        if ($old) { $content = "in the old pool $old" }
         New-Row ([ordered]@{ Disk = [int]$drive.DeviceId; Size = "$([long]($drive.Size / 1GB)) GB"
-            Media = "$($drive.MediaType)"; Bus = "$($drive.BusType)"
-            Model = "$($drive.FriendlyName)"; Content = $content; Free = [bool]$drive.CanPool; Id = "$($drive.UniqueId)" })
+            Media = "$($drive.MediaType)"; Bus = "$($drive.BusType)"; Model = "$($drive.FriendlyName)"; Content = $content
+            Free = [bool]$drive.CanPool; Id = "$($drive.UniqueId)"; InPool = [bool]$old })
     }
 }
 
-# Clears the named drives, in the order of Microsoft's page on Storage Spaces Direct:
+# Clears these drives, in the order of Microsoft's page on Storage Spaces Direct:
 #   1. the old pool: make it writable, remove its virtual disks, remove the pool. Only a pool of which every drive in
 #      this server is named; most of its drives are elsewhere, so some of these steps may fail, and that is fine
 #   2. reset each drive: this takes the mark of the old pool from it
 #   3. clear each drive: this removes every partition and all data
-function Clear-Drives([string[]]$Ids) {
+function Clear-Drives($Named) {
+    $Ids = @($Named | ForEach-Object { $_.Id }); $places = @($Named | ForEach-Object { "$($_.Disk)" })
     $here = @(Get-PhysicalDisk | Where-Object { "$($_.DeviceId)" -match '^\d+$' } | ForEach-Object { "$($_.UniqueId)" })
     foreach ($p in @(Get-StoragePool @Quiet | Where-Object { -not $_.IsPrimordial })) {
         $held = @($p | Get-PhysicalDisk @Quiet | ForEach-Object { "$($_.UniqueId)" })
@@ -947,7 +1007,7 @@ function Clear-Drives([string[]]$Ids) {
         $p | Remove-StoragePool -Confirm:$false @Quiet
     }
     Update-StorageProviderCache -DiscoveryLevel Full @Quiet
-    $drives = @(Get-PhysicalDisk | Where-Object { $Ids -contains "$($_.UniqueId)" })
+    $drives = @(Get-PhysicalDisk | Where-Object { $Ids -contains "$($_.UniqueId)" -and $places -contains "$($_.DeviceId)" })
     foreach ($drive in @($drives | Where-Object { -not $_.CanPool })) { $drive | Reset-PhysicalDisk @Quiet }
     Update-StorageProviderCache -DiscoveryLevel Full @Quiet
     $numbers = @($drives | ForEach-Object { "$($_.DeviceId)" })
@@ -962,7 +1022,7 @@ function Clear-Drives([string[]]$Ids) {
     Update-StorageProviderCache -DiscoveryLevel Full @Quiet
 }
 
-# Why no drive may be erased now, as a text; nothing when it may be done.
+# Why none of these drives may be erased now, as a text; nothing when it may be done.
 function Get-WipeDoubt($Plan, $Drives) {
     if (@($Plan.storage.bad).Count -gt 0) {
         return "in the current cluster $(@($Plan.storage.bad) -join '; '). Its data may still need these drives. " +
@@ -973,9 +1033,25 @@ function Get-WipeDoubt($Plan, $Drives) {
         return 'the plan is older than a day. Run part 1 again on the current cluster, so that its volumes are read now, ' +
             'and copy the plan here'
     }
-    # The drives are cleared by their unique number. Two drives with the same number could be mixed up.
-    $twice = @($Drives | Group-Object Id | Where-Object { $_.Count -gt 1 -or -not $_.Name })
-    if ($twice.Count -gt 0) { return 'Windows gives some of these drives no unique number of their own. Please tell us before you go on' }
+    if ($age.TotalMinutes -lt -10) {
+        return "the clock of this server is behind: by it, the plan was written in the future ($($Plan.written)). Nobody can tell then " +
+            'how old the plan is. Set the clock right (w32tm /resync /force), and run part 4 again'
+    }
+    # A disk of a storage system outside of this server looks like a drive of its own when it is connected by a SAS cable. For
+    # most of them, Windows does not know whether they are an SSD or a hard disk.
+    $strange = @($Drives | Where-Object { -not $_.InPool -and $_.Media -notin 'SSD', 'HDD', 'SCM' } |
+            ForEach-Object { "disk $($_.Disk) ($($_.Model))" })
+    if ($strange.Count -gt 0) {
+        return "Windows does not know what kind of drive this is: $($strange -join ', '). It may belong to a storage system " +
+            'outside of this server. If so, disconnect that system and run part 4 again. If not, please ask us'
+    }
+    # The drives are cleared by their unique number. Two disks with the same number could be mixed up, so all disks are asked.
+    $all = @(Get-PhysicalDisk | Where-Object { "$($_.DeviceId)" } | ForEach-Object { "$($_.UniqueId)" })
+    foreach ($drive in $Drives) {
+        if (-not $drive.Id -or @($all | Where-Object { $_ -eq $drive.Id }).Count -ne 1) {
+            return "Windows gives disk $($drive.Disk) no unique number of its own. Please tell us before you go on"
+        }
+    }
 }
 
 function Invoke-Part4 {
@@ -1003,17 +1079,22 @@ function Invoke-Part4 {
     }
     # Typing the tag from the label makes sure that this console belongs to the server that is meant.
     $serial = "$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim()
+    if (-not $serial) {
+        throw ('no drive was erased: this server knows no service tag of its own, so nobody can prove that it is the right one. ' +
+            'The maker of the server can write the tag back into it')
+    }
     if ((Read-Text 'To erase them, type the service tag of the NEW node (see its label, its iDRAC or part 2)') -ne $serial) {
         Write-Note 'This server has another service tag. Nothing was erased.'
         return
     }
-    Clear-Drives @($full | ForEach-Object { $_.Id })
+    Clear-Drives $full
     $after = @(Get-DataDrives)
     Write-Head 'After the wipe'
     Write-Rows @($after | Select-Object Disk, Size, Media, Bus, Model, Content)
     $left = @($after | Where-Object { $_.Content -ne 'empty' -or -not $_.Free })
     if ($left.Count -gt 0) {
-        Write-Note "Disk $(@($left | ForEach-Object { $_.Disk }) -join ', ') is not free yet. Restart the server and run part 4 again."
+        Write-Note ("Disk $(@($left | ForEach-Object { $_.Disk }) -join ', ') is not free yet. Restart the server and run part 4 again. " +
+            'If it stays so, please ask us: the column Content says why.')
         return
     }
     Write-Ok "All $($after.Count) data drives are empty."
@@ -1085,7 +1166,7 @@ function Get-HardwareChecks {
     New-CheckLine 'System drive of 200 GB or more' ($size -ge 186) "$size GB" 'Azure Local needs a system drive of at least 200 GB.'
     $mirror = "$($start.FriendlyName)" -match 'BOSS|RAID|Mirror|NS204|M\.2'
     New-CheckLine 'System drive is a mirror' $mirror "$($start.FriendlyName)" `
-        'Its name does not tell. Make sure that the system lies on two mirrored drives.'
+        'Its name does not tell. Make sure that the system lies on two mirrored drives. If it does, go on.'
 
     $drives = @(Get-DataDrives)
     $free = @($drives | Where-Object { $_.Free -and $_.Content -eq 'empty' }).Count
@@ -1096,10 +1177,12 @@ function Get-HardwareChecks {
     if ($small.Count -gt 0) { $shown = "too small: disk $($small -join ', ')" }
     New-CheckLine 'Data drives of 500 GB or more' ($small.Count -eq 0) $shown `
         'Azure Local takes data drives of at least 500 GB. Please ask us before you go on.'
-    # A cluster of one node takes one type of drive: all NVMe, or all SSD. Hard disks are not taken.
+    # A cluster of one node takes one type of drive: all NVMe, or all SSD. Hard disks are not taken, and drives behind a RAID
+    # controller neither.
     $types = @($drives | ForEach-Object { "$($_.Media) $($_.Bus)" } | Sort-Object -Unique)
-    New-CheckLine 'One type of flash drive' ($types.Count -eq 1 -and $types[0] -match '^SSD ') (Join-Names $types 'none') `
-        'A cluster of one node takes one type of drive only, SSD or NVMe, and no hard disks. Please ask us before you go on.'
+    New-CheckLine 'One type of flash drive' ($types.Count -eq 1 -and $types[0] -match '^SSD (NVMe|SAS|SATA)$') (Join-Names $types 'none') `
+        ('A cluster of one node takes one type of drive only, SSD or NVMe, no hard disks, and no drives behind a RAID controller. ' +
+            'Please ask us before you go on.')
 
     $broken = @(Get-PnpDevice -Status Error @Quiet | Select-Object -First 3 | ForEach-Object { "$($_.FriendlyName)" })
     New-CheckLine 'All devices have a driver' ($broken.Count -eq 0) (Join-Names $broken 'yes') `
@@ -1116,9 +1199,10 @@ function Get-HardwareChecks {
 
 # The result file: the checks, the ports and the drives of the new node, for the people who do the deployment.
 function Write-ResultFile($Plan, $Lines, $Ports) {
-    $arc = Get-ArcState
-    if (-not $arc) { $arc = 'not registered' }
-    $text = @("NEW NODE $env:COMPUTERNAME, $([datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
+    $place = Get-ArcPlace
+    $arc = 'not registered'
+    if ($place) { $arc = "$($place.State), resource group $($place.Group), $($place.Region), subscription $($place.Subscription)" }
+    $text = @("NEW NODE $env:COMPUTERNAME, $(Get-Stamp)"
         "Service tag   $("$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim())"
         "Address       $($Plan.new.address)/$($Plan.network.prefix), VLAN $($Plan.new.vlan)"
         "Azure Arc     $arc"
@@ -1162,20 +1246,39 @@ function Invoke-Part5 {
 # Needs     a person with the right to register machines in this subscription. The command shows a code. That person
 #           types it on any PC at the web address that is shown, and signs in there. No password is typed here.
 
+# What the node reaches without the proxy: itself, the new cluster, their network and the domain. Nothing when there is no
+# proxy. Microsoft's command takes this list once, at the registration, and asks for the name of the cluster in it.
+function Get-ProxyBypass($Plan) {
+    $new = $Plan.new
+    if (-not "$($new.proxy)") { return '' }
+    if (-not "$($new.cluster)") {
+        throw ('the plan has a proxy but no name for the new cluster. The registration needs this name, because the node must reach the ' +
+            'cluster without the proxy. Run part 1 again, type the name, and copy the plan here. Nothing was registered')
+    }
+    $bytes = "$($new.address)" -split '\.'
+    $near = "$($bytes[0]).$($bytes[1]).*.*"
+    if ([int]$Plan.network.prefix -ge 24) { $near = "$($bytes[0]).$($bytes[1]).$($bytes[2]).*" }
+    return ('localhost', '127.0.0.1', "*.$($Plan.old.domain)", $new.name, $new.address, $new.cluster, $near) -join ','
+}
+
+# Is the server registered where the plan says? The Azure portal looks for it there.
+function Assert-ArcPlace($Plan, $Place) {
+    $new = $Plan.new
+    $region = "$($Place.Region)" -replace '\s', ''
+    if ($Place.Subscription -eq $new.subscription -and $Place.Group -eq $new.group -and $region -eq $new.region) { return }
+    throw ("this server is registered in another place than planned: in the resource group $($Place.Group), $($Place.Region), " +
+        "subscription $($Place.Subscription). The plan says $($new.group), $($new.region), subscription $($new.subscription). " +
+        'If the registration is right, run part 1 again with its values and copy the plan here. If the plan is right, only a new ' +
+        'installation of the operating system undoes the registration')
+}
+
 # Runs Microsoft's command with the values of the plan.
 function Register-Node($Plan) {
     $new = $Plan.new
     $values = @{ TenantId = $new.tenant; SubscriptionID = $new.subscription; ResourceGroup = $new.group
         Region = $new.region; Cloud = 'AzureCloud' }
-    if ("$($new.proxy)") {
-        # What the node reaches without the proxy: itself, its own network and the domain.
-        $bytes = "$($new.address)" -split '\.'
-        $near = "$($bytes[0]).$($bytes[1]).*.*"
-        if ([int]$Plan.network.prefix -ge 24) { $near = "$($bytes[0]).$($bytes[1]).$($bytes[2]).*" }
-        $values.Proxy = "$($new.proxy)"
-        $direct = 'localhost', '127.0.0.1', "*.$($Plan.old.domain)", $new.name, $new.address, $new.cluster, $near
-        $values.ProxyBypass = @($direct | Where-Object { "$_" }) -join ','
-    }
+    $bypass = Get-ProxyBypass $Plan
+    if ($bypass) { $values.Proxy = "$($new.proxy)"; $values.ProxyBypass = $bypass }
     # Microsoft's command shows its sign-in code as an ordinary message. It gets the usual settings of PowerShell while
     # it runs, because the strict setting of this script would stop it at its first small error.
     $strict = $global:ErrorActionPreference
@@ -1188,7 +1291,7 @@ function Invoke-Part6 {
     $plan = Read-Plan
     Assert-Prepared $plan
     $new = $plan.new
-    if ((Get-ArcState) -ne 'Connected') {
+    if (-not (Get-ArcPlace)) {
         if (-not (Get-Command -Name Invoke-AzStackHciArcInitialization @Quiet)) {
             throw 'the command of Microsoft for the registration is not there yet. Restart the server, wait ten minutes, and run part 6 again'
         }
@@ -1197,7 +1300,8 @@ function Invoke-Part6 {
         Write-Say "Subscription     $($new.subscription)"
         Write-Say "Resource group   $($new.group) (it is made when it does not exist)"
         Write-Say "Region           $($new.region)"
-        Write-Say "Proxy            $(if ("$($new.proxy)") { $new.proxy } else { 'none' })"
+        $bypass = Get-ProxyBypass $plan
+        if ($bypass) { Write-Say "Proxy            $($new.proxy), but not for $bypass" } else { Write-Say 'Proxy            none' }
         Write-Head 'What happens next'
         Write-Say '1. A web address and a code are shown. Open the address on any PC, type the code, and sign in.'
         Write-Say '2. The registration takes some minutes.'
@@ -1207,9 +1311,11 @@ function Invoke-Part6 {
             return
         }
         Register-Node $plan
-        foreach ($look in 1..10) { if ((Get-ArcState) -eq 'Connected') { break }; Start-Sleep -Seconds 15 }
+        foreach ($look in 1..10) { if ((Get-ArcPlace).State -eq 'Connected') { break }; Start-Sleep -Seconds 15 }
     }
-    if ((Get-ArcState) -ne 'Connected') {
+    $place = Get-ArcPlace
+    if ($place) { Assert-ArcPlace $plan $place }
+    if ($place.State -ne 'Connected') {
         $state = Read-Try { (Get-ArcBootstrapStatus).Response.Status } 'no state'
         Write-Note "The server is not connected yet. The registration says: $state"
         Write-Say ('Wait ten minutes and run part 6 again. If it stays so, run Collect-ArcBootstrapSupportLogs, ' +
@@ -1217,6 +1323,7 @@ function Invoke-Part6 {
         return
     }
     Write-Ok "$env:COMPUTERNAME is registered with Azure Arc and connected."
+    Write-Ok "It is in the resource group $($place.Group), $($place.Region), subscription $($place.Subscription)."
     Write-Head 'The checks once more, for the result file'
     $open = Show-Checks $plan
     Write-Head 'Part 6 is done. The node is registered with Azure Arc.'

@@ -31,17 +31,17 @@ You start every part on its own. Each part first says what it is for and what it
 - **Its data drives fit a cluster of one node.** It has at least two data drives, all of one type, SSD or NVMe, each of 500 GB or more. A cluster of one node takes no hard disks and no mix of types ([Microsoft's requirements](https://learn.microsoft.com/en-us/azure/azure-local/concepts/system-requirements-23h2?view=azloc-2611)). If your node has other drives, please ask us before you start.
 - **You can sign in** to a node of the current cluster as a domain administrator, and to the new node as its local Administrator. The local password needs 14 or more characters, with capital letters, small letters, digits and signs, because the deployment asks for it.
 - **You can see the console of the new node** (iDRAC, iLO, or a screen and keyboard). Part 3 changes its address, and that cuts off a remote session.
-- **You have a free computer name and free addresses** in the management network: one for the new node, and six in a row for the new cluster. Do not use the old name of this server again: your domain and Azure still know it.
+- **You have a free computer name and free addresses** in the management network: one for the new node, and six in a row for the new cluster. Take none from the range that was reserved for your current cluster when it was deployed: some of those addresses do not answer, so they only look free. Do not use the old name of this server again: your domain and Azure still know it.
 - **Somebody can sign in to Azure for part 6:** an Owner of the resource group, or a person who has the roles *Azure Connected Machine Onboarding* and *Azure Connected Machine Resource Administrator* on it ([Microsoft's page on the rights](https://learn.microsoft.com/en-us/azure/azure-local/deploy/deployment-arc-register-server-permissions?view=azloc-2611)).
 - **The new node can reach Azure** on the ports 443 and 80, directly or through a proxy ([Microsoft's list of addresses](https://learn.microsoft.com/en-us/azure/azure-local/concepts/firewall-requirements?view=azloc-2611)).
 
-The script never asks for a password, and no file that it writes holds one. It sends nothing to us. It talks to your own servers and, in part 6, to Azure.
+The script never asks for a password, and no file that it writes holds one. It sends nothing to us. It talks to your own servers. Part 5 also tests whether the new node can reach Azure, and part 6 registers it there.
 
 ## Bring the script to the current cluster
 
 1. On any PC, download [AzLocal-NextNode.ps1]({{release}}/AzLocal-NextNode.ps1).
 2. On one node of the current cluster, make the folder `C:\AzLocal` and copy the file into it. From your PC, Explorer opens the disk of the node under `\\NODE01\c$`, with the name of your node instead of NODE01.
-3. Sign in to this node and open PowerShell as Administrator. If the menu SConfig opens, choose 15.
+3. Sign in to this node at its console or with Remote Desktop, and open PowerShell as Administrator. If the menu SConfig opens, choose 15. A PowerShell session over the network (`Enter-PSSession`) does not work: it passes no keys on to the script.
 
 You do not have to bring the script to the new node yourself. At its end, part 1 shows the lines that do it.
 
@@ -62,17 +62,17 @@ Every part starts with the same line. Only the number at the end changes. Withou
 powershell -ExecutionPolicy Bypass -File C:\AzLocal\AzLocal-NextNode.ps1 -Part 1
 ```
 
-It asks these questions. Enter takes the value in the brackets.
+It asks these questions. Enter takes the value in the brackets. When you run part 1 again, the brackets hold the answers that you gave the last time.
 
 | Question | What to answer |
 |---|---|
 | Computer name of the new node | A free name of up to 15 letters, digits and hyphens. The script proposes the next one in your row, and asks the domain whether it is free |
 | Fixed address of the new node | A free address in the management network. The script looks whether a computer answers there |
 | VLAN tag of the management network | Enter, unless the switch ports of the new node are set up in another way |
-| Name of the new cluster | The name that you will use in the portal. Enter leaves it open |
-| First of 6 free addresses in a row | The new cluster needs six addresses of its own. Keep them free for it. Enter leaves it open |
-| Azure tenant, subscription and region | Enter takes those of the current cluster |
-| Resource group for the NEW cluster | A group of its own keeps the new cluster and the current one apart in Azure. It is made when it does not exist |
+| Name of the new cluster | The name that you will use in the portal. Enter leaves it open. If the new node uses a proxy, part 6 needs this name |
+| First of 6 free addresses in a row | The new cluster needs six addresses of its own, and none from the range of the current cluster. Keep them free for it. Enter leaves it open |
+| Azure tenant, subscription and region | The first time, the brackets hold those of the current cluster |
+| Resource group for the NEW cluster | A group of its own keeps the new cluster and the current one apart in Azure. The registration makes it when it does not exist. If the person of part 6 has rights on this one group only, make the group in the portal first |
 | Proxy to the internet | Enter, unless the new node goes out another way |
 
 {{screen 1}}
@@ -153,7 +153,7 @@ It asks three times:
 |---|---|
 | **Purpose** | The data drives were part of a cluster. Each of them still carries a piece of its storage pool, of its configuration and of its data. A new cluster takes empty drives only. |
 | **Run it on** | The new node |
-| **What it changes** | **It erases every data drive of this server.** It does not touch the drive of the operating system, USB drives, or disks from a SAN |
+| **What it changes** | **It erases every data drive of this server.** It does not touch the drive of the operating system, USB drives, or disks of a SAN over iSCSI or Fibre Channel. If a storage system is connected to this server with SAS cables, disconnect it first: its disks look like drives of the server |
 | **Way back** | **None.** What was on these drives is gone |
 
 **Make sure that you have a backup of the VMs of your current cluster before you start this part.**
@@ -169,6 +169,7 @@ It erases nothing when
 - this server is not the new node of the plan, belongs to a domain or a cluster, or holds VMs,
 - a volume of the current cluster was not online when part 1 read it, because its data may still need these drives,
 - the plan is older than 24 hours; then run part 1 again and copy the folder again,
+- Windows cannot tell what kind of drive one of them is, because it may belong to a storage system outside of this server,
 - the service tag that you type is not the one of this server.
 
 {{screen 4}}
@@ -196,7 +197,7 @@ powershell -ExecutionPolicy Bypass -File C:\AzLocal\AzLocal-NextNode.ps1 -Part 5
 
 {{screen 5}}
 
-**Go on when** every line says OK. Under a line with CHECK stands what to do. Repair it, and run part 5 again.
+**Go on when** every line says OK. Under a line with CHECK stands what to do. Repair it, and run part 5 again. One line may stay open: "System drive is a mirror" goes by the name of the drive only. When you know that the system lies on two mirrored drives, go on.
 
 {{code 5}}
 
@@ -209,7 +210,7 @@ powershell -ExecutionPolicy Bypass -File C:\AzLocal\AzLocal-NextNode.ps1 -Part 5
 | **Purpose** | The registration makes the node visible in your Azure subscription. The portal picks it from there when you deploy the cluster. |
 | **Run it on** | The new node |
 | **What it changes** | It registers the node in the resource group of the plan, with Microsoft's own command. That command may install an update first and restart the node |
-| **Way back** | Only a new installation of the operating system undoes it. So look at the name and the address once more |
+| **Way back** | Only a new installation of the operating system undoes it. So look at the name, the address, the subscription and the resource group once more before you type yes |
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\AzLocal\AzLocal-NextNode.ps1 -Part 6
@@ -219,7 +220,7 @@ The person with the rights in Azure does not have to be at the server. The comma
 
 {{screen 6}}
 
-**Go on when** it says that the node is registered with Azure Arc and connected. If an update was installed and the node has restarted, sign in again and start part 6 once more.
+**Go on when** it says that the node is registered with Azure Arc and connected, and names the resource group of your plan. If an update was installed and the node has restarted, sign in again and start part 6 once more.
 
 {{code 6}}
 
@@ -249,6 +250,8 @@ A line that begins with STOP says why a part has ended. It changes nothing after
 | "#requires statement for running as Administrator" | Open PowerShell as Administrator |
 | STOP: there is no plan in C:\AzLocal | The folder was not copied to the new node. Enter the lines that part 1 showed under NEXT |
 | STOP: this server is not the new node, or it is not ready | A safety lock. The text names the reason, for example that the server still belongs to a domain. Nothing was changed |
+| STOP: this window passes no keys on to the script | You are in a PowerShell session over the network. Sign in at the console of the server or with Remote Desktop, and start the part there |
+| STOP: this server is registered with Azure Arc already | A safety lock. After part 6, the name and the network must stay as they are. Look whether the right plan was copied to this server |
 | STOP: another computer answers at the address | The planned address is in use. Run part 1 again, choose another address, and copy the folder again |
 | After part 3, the node has no network | The address is on the wrong port, or the VLAN is wrong. Run part 3 again at the console and choose another port. For another VLAN, begin with part 1 |
 | STOP: no drive was erased | A safety lock of part 4. The text names the reason |

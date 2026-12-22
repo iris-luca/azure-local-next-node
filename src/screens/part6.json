@@ -115,6 +115,11 @@
         "typed":  null
     },
     {
+        "color":  "Green",
+        "text":  "  OK    It is in the resource group rg-hci-cl02, eastus, subscription 22222222-2222-2222-2222-222222222222.",
+        "typed":  null
+    },
+    {
         "color":  "",
         "text":  "",
         "typed":  null

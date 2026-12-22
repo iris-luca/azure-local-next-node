@@ -6,26 +6,38 @@
 #           3. restart, because Windows takes a new computer name only then
 
 # Gives the ports the names of the plan. Two ports may have to swap their names, and Windows does not allow the same
-# name twice. So every port gets a name of its own first and the planned name after that.
+# name twice. So every port gets a name of its own first (wait ...) and the planned name after that. Any other network
+# card that holds a planned name, such as the USB port of the iDRAC, gives it up.
 function Rename-Ports($Ports, $Map) {
     $todo = @($Map | Where-Object { $_.Port.Name -ne $_.Planned })
     $matched = @($Map | ForEach-Object { $_.Port.Index })
     $wanted = @($todo | ForEach-Object { $_.Planned })
-    foreach ($port in @($Ports | Where-Object { $matched -notcontains $_.Index -and $wanted -contains $_.Name })) {
-        Rename-NetAdapter -Name $port.Name -NewName "$($port.Name) (other)"
+    foreach ($card in @(Get-NetAdapter | Where-Object { $matched -notcontains [int]$_.ifIndex -and $wanted -contains "$($_.Name)" })) {
+        Rename-NetAdapter -Name $card.Name -NewName "$($card.Name) (other)"
+        foreach ($port in @($Ports | Where-Object { $_.Index -eq [int]$card.ifIndex })) { $port.Name = "$($card.Name) (other)" }
     }
-    foreach ($m in $todo) { Rename-NetAdapter -Name $m.Port.Name -NewName "wait $($m.Port.Mac)" }
-    foreach ($m in $todo) { Rename-NetAdapter -Name "wait $($m.Port.Mac)" -NewName $m.Planned; $m.Port.Name = $m.Planned }
+    foreach ($m in $todo) {
+        $wait = "wait $($m.Port.Mac)"   # a port has this name already when an earlier run ended half way
+        if ($m.Port.Name -ne $wait) { Rename-NetAdapter -Name $m.Port.Name -NewName $wait; $m.Port.Name = $wait }
+    }
+    foreach ($m in $todo) { Rename-NetAdapter -Name $m.Port.Name -NewName $m.Planned; $m.Port.Name = $m.Planned }
 }
 
-# Sets the VLAN tag on the management ports, takes DHCP and old addresses from every port, and gives the main port the
-# fixed address. Azure Local wants exactly one port with an address and one default gateway before the deployment.
+# Sets the VLAN tags, takes DHCP and old addresses from every port, and gives the main port the fixed address. Azure Local
+# wants exactly one port with an address and one default gateway before the deployment.
 function Set-NodeAddress($Plan, $Ports, $Map, $Main) {
     $new = $Plan.new; $net = $Plan.network
-    foreach ($port in @(Get-VlanPorts $Map $Main | Where-Object { $_.Vlan -ne [int]$new.vlan })) {
-        Set-NetAdapter -Name $port.Name -VlanID ([int]$new.vlan) -Confirm:$false
+    foreach ($port in @($Ports)) {
+        $vlan = Get-PlannedVlan $Plan $Map $Main $port
+        if ($port.Vlan -ne $vlan) { Set-NetAdapter -Name $port.Name -VlanID $vlan -Confirm:$false }
     }
-    foreach ($look in 1..15) { if ("$((Get-NetAdapter -InterfaceIndex $Main.Index).Status)" -eq 'Up') { break }; Start-Sleep -Seconds 2 }
+    # A new VLAN tag takes the link away for some seconds, and Windows takes no setting for a port without a link. So this
+    # waits until every port that had a link has it again.
+    $linked = @($Ports | Where-Object { $_.Link -or $_.Index -eq $Main.Index })
+    foreach ($look in 1..15) {
+        if (@($linked | Where-Object { "$((Get-NetAdapter -InterfaceIndex $_.Index).Status)" -ne 'Up' }).Count -eq 0) { break }
+        Start-Sleep -Seconds 2
+    }
     foreach ($port in @($Ports)) {
         Set-NetIPInterface -InterfaceIndex $port.Index -AddressFamily IPv4 -Dhcp Disabled @Quiet
     }
@@ -85,20 +97,28 @@ function Read-MainPort($Ports, $Found) {
 
 function Invoke-Part3 {
     $plan = Read-Plan
-    # wsmprovhost is the program behind a PowerShell session over the network. The new address would cut it off half way.
-    if ((Get-Process -Id $PID).ProcessName -eq 'wsmprovhost') {
-        throw 'this is a PowerShell session over the network. Start part 3 at the console of the server (iDRAC)'
+    # Windows runs everything that was started over the network in its session 0. A person at the console, or in a window of
+    # Remote Desktop, has a session of its own. The new address would cut a session over the network off half way.
+    if ((Get-Process -Id $PID).SessionId -eq 0) {
+        throw 'this is a session over the network, and the new address would cut it off. Start part 3 at the console of the server (iDRAC)'
     }
     $ports = @(Get-PortList)
     $map = @(Get-PortMap $plan $ports)
     Write-Head 'The network ports of this server'
-    Show-Ports $ports $map
+    Show-Ports $plan $ports $map
     $main = Read-MainPort $ports (Get-MainPort $plan $ports $map)
     $gaps = @(Get-Gaps $plan $ports $map $main)
     if ($gaps.Count -eq 0) {
         Write-Ok 'Everything is as planned. Nothing was changed.'
         Write-Say 'NEXT  part 4 wipes the data drives.'
         return
+    }
+    # Azure has taken over the name and the network when the server was registered. A change now would break the registration.
+    $fixed = @($gaps | Where-Object { $_.Group -in 'name', 'ports', 'network' } |
+            ForEach-Object { "$($_.Setting) is '$($_.Now)', planned '$($_.Planned)'" })
+    if ($fixed.Count -gt 0 -and (Get-ArcPlace)) {
+        throw ("this server is registered with Azure Arc already, so its name and its network must stay as they are. $($fixed -join '; '). " +
+            'Is this the right plan? Only a new installation of the operating system undoes the registration. Nothing was changed')
     }
     Write-Head 'This will be set'
     Write-Rows @($gaps | Select-Object Setting, Now, Planned)
@@ -114,7 +134,7 @@ function Invoke-Part3 {
     if ($groups -contains 'ports') { Rename-Ports $ports $map; Write-Ok 'The network ports have their planned names.' }
     if ($groups -contains 'network') {
         Set-NodeAddress $plan $ports $map $main
-        Write-Ok "$($main.Name) has the address $($plan.new.address). No other port has one."
+        Write-Ok "$($main.Name) has the address $($plan.new.address). No other port of the table has one."
     }
     if ($groups -contains 'time' -or $groups -contains 'network') { Set-NodeTime $plan }
     if ($groups -notcontains 'name') {

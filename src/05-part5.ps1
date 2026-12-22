@@ -61,7 +61,7 @@ function Get-HardwareChecks {
     New-CheckLine 'System drive of 200 GB or more' ($size -ge 186) "$size GB" 'Azure Local needs a system drive of at least 200 GB.'
     $mirror = "$($start.FriendlyName)" -match 'BOSS|RAID|Mirror|NS204|M\.2'
     New-CheckLine 'System drive is a mirror' $mirror "$($start.FriendlyName)" `
-        'Its name does not tell. Make sure that the system lies on two mirrored drives.'
+        'Its name does not tell. Make sure that the system lies on two mirrored drives. If it does, go on.'
 
     $drives = @(Get-DataDrives)
     $free = @($drives | Where-Object { $_.Free -and $_.Content -eq 'empty' }).Count
@@ -72,10 +72,12 @@ function Get-HardwareChecks {
     if ($small.Count -gt 0) { $shown = "too small: disk $($small -join ', ')" }
     New-CheckLine 'Data drives of 500 GB or more' ($small.Count -eq 0) $shown `
         'Azure Local takes data drives of at least 500 GB. Please ask us before you go on.'
-    # A cluster of one node takes one type of drive: all NVMe, or all SSD. Hard disks are not taken.
+    # A cluster of one node takes one type of drive: all NVMe, or all SSD. Hard disks are not taken, and drives behind a RAID
+    # controller neither.
     $types = @($drives | ForEach-Object { "$($_.Media) $($_.Bus)" } | Sort-Object -Unique)
-    New-CheckLine 'One type of flash drive' ($types.Count -eq 1 -and $types[0] -match '^SSD ') (Join-Names $types 'none') `
-        'A cluster of one node takes one type of drive only, SSD or NVMe, and no hard disks. Please ask us before you go on.'
+    New-CheckLine 'One type of flash drive' ($types.Count -eq 1 -and $types[0] -match '^SSD (NVMe|SAS|SATA)$') (Join-Names $types 'none') `
+        ('A cluster of one node takes one type of drive only, SSD or NVMe, no hard disks, and no drives behind a RAID controller. ' +
+            'Please ask us before you go on.')
 
     $broken = @(Get-PnpDevice -Status Error @Quiet | Select-Object -First 3 | ForEach-Object { "$($_.FriendlyName)" })
     New-CheckLine 'All devices have a driver' ($broken.Count -eq 0) (Join-Names $broken 'yes') `
@@ -92,9 +94,10 @@ function Get-HardwareChecks {
 
 # The result file: the checks, the ports and the drives of the new node, for the people who do the deployment.
 function Write-ResultFile($Plan, $Lines, $Ports) {
-    $arc = Get-ArcState
-    if (-not $arc) { $arc = 'not registered' }
-    $text = @("NEW NODE $env:COMPUTERNAME, $([datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
+    $place = Get-ArcPlace
+    $arc = 'not registered'
+    if ($place) { $arc = "$($place.State), resource group $($place.Group), $($place.Region), subscription $($place.Subscription)" }
+    $text = @("NEW NODE $env:COMPUTERNAME, $(Get-Stamp)"
         "Service tag   $("$((Get-CimInstance Win32_BIOS).SerialNumber)".Trim())"
         "Address       $($Plan.new.address)/$($Plan.network.prefix), VLAN $($Plan.new.vlan)"
         "Azure Arc     $arc"
