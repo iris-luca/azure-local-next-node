@@ -1,0 +1,167 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 5 of 6: Check that the node is ready for Azure",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   Checks what Azure checks again at the deployment, so that a problem shows now and not in the portal.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   Nothing.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  Not needed.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== The checks",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading. This takes about a minute ...",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Name and address as planned      NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     One default gateway              10.20.30.1",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     No port with DHCP                none",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Network drivers of the maker     all ports",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     The domain is found              corp.example",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Clock                            0.4 seconds off",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to login.microsoftonline.com port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to management.azure.com      port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to gbl.his.arc.azure.com     port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Memory of 32 GB or more          512 GB",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     System drive of 200 GB or more   446 GB",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     System drive is a mirror         DELLBOSS VD",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Data drives are empty            4 of 4",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Data drives of 500 GB or more    all",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     One type of flash drive          SSD NVMe",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     All devices have a driver        yes",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Secure Boot is on",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     TPM 2.0 is ready",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     No installation disc left        none",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Command for Azure Arc is there",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 5 is done. Nothing was changed.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The result is in C:\\AzLocal\\NextNode-Result.txt",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NEXT  part 6 registers the node with Azure Arc.",
+        "typed":  null
+    }
+]

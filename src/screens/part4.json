@@ -1,0 +1,157 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 4 of 6: Wipe the data drives and the old cluster configuration on them",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   The data drives were part of a cluster and still carry its storage pool. A new cluster takes empty",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            drives only.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   ERASES every data drive of this node. The drive of the operating system is not touched.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  None. What was on these drives is gone.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== The data drives of this server",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Disk Size    Media Bus  Model            Content",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ---- ----    ----- ---  -----            -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     1 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     2 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     3 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     4 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== ALL DATA on these 4 drive(s) will be erased for good: disk 1, 2, 3, 4",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  The volumes of the current cluster were online at 2026-12-22 15:13 UTC.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? To erase them, type the service tag of the NEW node (see its label, its iDRAC or part 2): ",
+        "typed":  "7ABC123"
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== After the wipe",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Disk Size    Media Bus  Model            Content",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ---- ----    ----- ---  -----            -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     1 1788 GB SSD   NVMe Dell NVMe PM1733 empty",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     2 1788 GB SSD   NVMe Dell NVMe PM1733 empty",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     3 1788 GB SSD   NVMe Dell NVMe PM1733 empty",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     4 1788 GB SSD   NVMe Dell NVMe PM1733 empty",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    All 4 data drives are empty.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 4 is done.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NEXT  part 5 checks the node.",
+        "typed":  null
+    }
+]

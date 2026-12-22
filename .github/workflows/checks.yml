@@ -1,0 +1,19 @@
+# Runs on every pull request: does the built script fit its source, and do all automatic checks pass in Windows PowerShell 5.1?
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The built files fit src/
+        run: python build.py --check
+      - name: The automatic checks
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\standin.ps1

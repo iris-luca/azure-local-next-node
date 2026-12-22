@@ -1,0 +1,237 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 2 of 6: Look at the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   Compares the new node with the plan: is it the right server, which network port is which, what will part",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            3 set, what is still on the drives.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   Nothing.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  Not needed.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== This server (the plan was written at 2026-12-22 15:13 UTC)",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name now        WIN-ABC, planned NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Service tag     7ABC123   (the serial number of the server; part 4 asks for it)",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Model           PowerEdge R650, 512 GB of memory",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  System          Azure Local 24H2 (26100.1)",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Its network ports",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  No Port now   Planned name Carries             Link    Hardware          Card",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  -- --------   ------------ -------             ----    --------          ----",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   1 Ethernet 1 pNIC01       Management, Compute 25 Gbps 00-00-5E-00-53-01 Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   2 Ethernet 2 pNIC02       Management, Compute 25 Gbps 00-00-5E-00-53-02 Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   3 Ethernet 3 SMB01        Storage             25 Gbps 00-00-5E-00-53-03 Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   4 Ethernet 4 SMB02        Storage             25 Gbps 00-00-5E-00-53-04 Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== What differs from the plan",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Setting                        Now                                            Planned",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  -------                        ---                                            -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Computer name                  WIN-ABC                                        NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-01 Ethernet 1                                     pNIC01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-02 Ethernet 2                                     pNIC02",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-03 Ethernet 3                                     SMB01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-04 Ethernet 4                                     SMB02",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Address of Ethernet 1          10.20.30.99/24 dhcp                            10.20.30.15/24 manual",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  DNS servers                    10.20.30.5                                     10.20.30.5, 10.20.30.6",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Ports with DHCP                Ethernet 1, Ethernet 2, Ethernet 3, Ethernet 4",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Time zone                      Pacific Standard Time                          Eastern Standard Time",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Time servers                   NTP time.windows.com,0x8                       NTP 10.20.30.5,0x8 10.20.30.6,0x8",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Updates install by themselves  yes                                            no",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Its data drives",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Disk Size    Media Bus  Model            Content",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ---- ----    ----- ---  -----            -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     1 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     2 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     3 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "     4 1788 GB SSD   NVMe Dell NVMe PM1733 in the old pool S2D on HCI-CL01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 2 is done. Nothing was changed.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NEXT  part 3 sets what differs.",
+        "typed":  null
+    }
+]

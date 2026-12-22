@@ -1,0 +1,217 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 3 of 6: Set the names, the address and the basic settings",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   Azure takes over the name and the network of the node as they are when it is registered, and they cannot",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            be changed afterwards. So they are set first.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   Computer name, names of the network ports, fixed address, VLAN, gateway, DNS, time. DHCP goes off.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            Windows Update no longer installs by itself. The node restarts once.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  Run part 1 again with other answers, copy the plan to the new node, and run part 3 again. This works",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            until part 6.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== The network ports of this server",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  No Port now   Planned name Carries             Link    Hardware          Card",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  -- --------   ------------ -------             ----    --------          ----",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   1 Ethernet 1 pNIC01       Management, Compute 25 Gbps 00-00-5E-00-53-01 Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   2 Ethernet 2 pNIC02       Management, Compute 25 Gbps 00-00-5E-00-53-02 Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   3 Ethernet 3 SMB01        Storage             25 Gbps 00-00-5E-00-53-03 Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "   4 Ethernet 4 SMB02        Storage             25 Gbps 00-00-5E-00-53-04 Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Number of the port that gets the address (it is cabled to the management network) [1]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== This will be set",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Setting                        Now                                            Planned",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  -------                        ---                                            -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Computer name                  WIN-ABC                                        NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-01 Ethernet 1                                     pNIC01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-02 Ethernet 2                                     pNIC02",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-03 Ethernet 3                                     SMB01",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Name of port 00-00-5E-00-53-04 Ethernet 4                                     SMB02",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Address of Ethernet 1          10.20.30.99/24 dhcp                            10.20.30.15/24 manual",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  DNS servers                    10.20.30.5                                     10.20.30.5, 10.20.30.6",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Ports with DHCP                Ethernet 1, Ethernet 2, Ethernet 3, Ethernet 4",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Time zone                      Pacific Standard Time                          Eastern Standard Time",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Time servers                   NTP time.windows.com,0x8                       NTP 10.20.30.5,0x8 10.20.30.6,0x8",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Updates install by themselves  yes                                            no",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Set this now? The server may restart at the end. Type yes to go on: ",
+        "typed":  "yes"
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    Windows Update no longer installs by itself.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The network ports have their planned names.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    pNIC01 has the address 10.20.30.15. No other port has one.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The time server answers. The clock differs by 0.4 seconds.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The name NODE05 is set. It is valid after the restart.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 3 is done after the restart.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NEXT  sign in again after the restart, and start part 4.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Press Enter to restart this server now: ",
+        "typed":  ""
+    }
+]

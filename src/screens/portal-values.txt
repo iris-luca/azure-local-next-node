@@ -1,0 +1,38 @@
+VALUES FOR THE AZURE PORTAL (Azure Local: deploy a cluster), written 2026-12-22 15:13 UTC
+
+PAGE BASICS
+  Subscription          22222222-2222-2222-2222-222222222222
+  Resource group        rg-hci-cl02
+  Instance name         HCI-CL02
+  Region                eastus
+  Cluster options       Standard, with Storage Spaces Direct
+  Machine               NODE05
+
+PAGE CONFIGURATION
+  Domain                corp.example
+  OU and account        an OU of its own and a deployment account, made before with New-HciAdObjectsPreCreation
+
+PAGE NETWORKING
+  Take the same groups of traffic and the same intent names as in the current cluster. The virtual switch of
+  the VMs then has the same name, and the VMs can move without a change.
+  Intent                mgmt: Management + Compute on pNIC01, pNIC02
+                        jumbo frames 9014, RDMA off
+  Intent                storage: Storage on SMB01, SMB02
+                        jumbo frames 9014, RDMA on RoCEv2, storage VLANs 711, 712
+  IP allocation         Manual
+  Starting IP           10.20.30.40
+  Ending IP             10.20.30.45
+  Subnet mask           255.255.255.0
+  Default gateway       10.20.30.1
+  DNS servers           10.20.30.5, 10.20.30.6
+
+THE NEW NODE
+  Name and address      NODE05, 10.20.30.15/24, VLAN 0
+
+FOR MOVING THE VMS LATER
+  Virtual switches      ConvergedSwitch(mgmt)
+  VLANs of the VMs      101, 102, 103   (the switch ports of the new node must carry them)
+  VMs now               9, with 72 GB of memory together
+  Data in the volumes   1400 GB
+  A current node has    512 GB of memory and 4 x SSD 1788 GB
+  Room in the new one   about 3576 GB when it is built the same (each piece of data is kept twice)
