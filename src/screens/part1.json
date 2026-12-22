@@ -1,0 +1,292 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 1 of 6: Read the current cluster and write the plan",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   a node of the current cluster",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   Picks up how a node of the current cluster is built: network ports, addresses, VLAN, storage, VMs,",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            Azure. Asks for the name and the address of the new node. Writes all of it into the plan that the other",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            parts use.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   Nothing in the cluster. It only writes files into its own folder.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  Not needed.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading the cluster ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading the VMs of NODE01 ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading the VMs of NODE02 ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading the VMs of NODE03 ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Cluster HCI-CL01, Azure Local 23H2 (25398.1), PowerEdge R650",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Node   State Address",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ----   ----- -------",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NODE01 Up    10.20.30.11",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NODE02 Up    10.20.30.12",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  NODE03 Up    10.20.30.13",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Port   Carries             Link    Card",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ----   -------             ----    ----",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  pNIC01 Management, Compute 25 Gbps Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  pNIC02 Management, Compute 25 Gbps Broadcom NetXtreme",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  SMB01  Storage             25 Gbps Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  SMB02  Storage             25 Gbps Mellanox ConnectX-5 Adapter",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Network       10.20.30.11/24, gateway 10.20.30.1, DNS 10.20.30.5, 10.20.30.6, VLAN 0",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Virtual switch of the VMs  ConvergedSwitch(mgmt)",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  VMs           9 with 72 GB of memory; this node has 512 GB",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Data drives   4 x SSD 1788 GB in this node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== The new node. Enter takes the value in [ ].",
+        "typed":  null
+    },
+    {
+        "color":  "Yellow",
+        "text":  "  NOTE  Take no address from the range that was reserved for the current cluster when it was deployed. Some of",
+        "typed":  null
+    },
+    {
+        "color":  "Yellow",
+        "text":  "        those addresses do not answer, so they only look free.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Computer name of the new node [NODE05]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Fixed address of the new node: ",
+        "typed":  "10.20.30.15"
+    },
+    {
+        "color":  "",
+        "text":  "  Looking whether 10.20.30.15 is free ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? VLAN tag of the management network (0 = none) [0]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Name of the new cluster (Enter = decide later): ",
+        "typed":  "HCI-CL02"
+    },
+    {
+        "color":  "",
+        "text":  "  ? First of 6 free addresses in a row for the new cluster (Enter = decide later): ",
+        "typed":  "10.20.30.40"
+    },
+    {
+        "color":  "",
+        "text":  "  Looking whether 10.20.30.40 to 10.20.30.45 are free ...",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Azure tenant ID [11111111-1111-1111-1111-111111111111]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Azure subscription ID [22222222-2222-2222-2222-222222222222]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Azure region [eastus]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Resource group for the NEW cluster (the current cluster is in rg-oldcl) [rg-hci-cl02]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "  ? Proxy to the internet, such as http://proxy:8080, or none [none]: ",
+        "typed":  ""
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 1 is done. Nothing was changed in the cluster.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The plan                     C:\\AzLocal\\NextNode-Plan.json",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The values for the portal    C:\\AzLocal\\NextNode-Portal-Values.txt",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== NEXT: at the console of the NEW node, in PowerShell (SConfig: number 15), one line after the other",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Only when the new node has no network yet. The first line shows the names of its ports:",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "      Get-NetAdapter -Physical",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "      New-NetIPAddress -InterfaceAlias \u0027\u003cits management port\u003e\u0027 -IPAddress 10.20.30.15 -PrefixLength 24 -DefaultGateway 10.20.30.1",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Then get the folder with the plan from this server, and start part 2:",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "      net use \u0027\\\\10.20.30.11\\c$\u0027 * /user:corp.example\\\u003cyour administrator\u003e",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "      robocopy \u0027\\\\10.20.30.11\\c$\\AzLocal\u0027 C:\\AzLocal",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "      powershell -ExecutionPolicy Bypass -File C:\\AzLocal\\AzLocal-NextNode.ps1 -Part 2",
+        "typed":  null
+    }
+]

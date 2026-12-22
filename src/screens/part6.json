@@ -1,0 +1,257 @@
+[
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== PART 6 of 6: Register the node with Azure Arc",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Runs on   the new node",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Purpose   Makes the node visible in your Azure subscription. The portal picks it from there when you deploy the",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            cluster.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Changes   Registers this server in the resource group of the plan, with the command of Microsoft. That command may",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "            install an update first and restart the server.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Way back  Only a new installation of the operating system undoes it.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== This server will be registered with these values",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Machine          NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Subscription     22222222-2222-2222-2222-222222222222",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Resource group   rg-hci-cl02 (it is made when it does not exist)",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Region           eastus",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Proxy            none",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== What happens next",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  1. A web address and a code are shown. Open the address on any PC, type the code, and sign in.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  2. The registration takes some minutes.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  3. An update may come first: about 45 minutes and a restart. Then start part 6 again.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  ? Register this server now? Its name and network cannot be changed afterwards. Type yes to go on: ",
+        "typed":  "yes"
+    },
+    {
+        "color":  "",
+        "text":  "To sign in, use a web browser to open the page https://microsoft.com/devicelogin and enter the code ABCD12345 to authenticate.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    NODE05 is registered with Azure Arc and connected.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    It is in the resource group rg-hci-cl02, eastus, subscription 22222222-2222-2222-2222-222222222222.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== The checks once more, for the result file",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Reading. This takes about a minute ...",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Name and address as planned      NODE05",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     One default gateway              10.20.30.1",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     No port with DHCP                none",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Network drivers of the maker     all ports",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     The domain is found              corp.example",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Clock                            0.4 seconds off",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to login.microsoftonline.com port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to management.azure.com      port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Way to gbl.his.arc.azure.com     port 443",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Memory of 32 GB or more          512 GB",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     System drive of 200 GB or more   446 GB",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     System drive is a mirror         DELLBOSS VD",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Data drives are empty            4 of 4",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Data drives of 500 GB or more    all",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     One type of flash drive          SSD NVMe",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     All devices have a driver        yes",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Secure Boot is on",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     TPM 2.0 is ready",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     No installation disc left        none",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK     Command for Azure Arc is there",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "",
+        "typed":  null
+    },
+    {
+        "color":  "Cyan",
+        "text":  "== Part 6 is done. The node is registered with Azure Arc.",
+        "typed":  null
+    },
+    {
+        "color":  "Green",
+        "text":  "  OK    The node is ready for the deployment in the Azure portal.",
+        "typed":  null
+    },
+    {
+        "color":  "",
+        "text":  "  Please send us these two files: C:\\AzLocal\\NextNode-Portal-Values.txt and C:\\AzLocal\\NextNode-Result.txt",
+        "typed":  null
+    }
+]
