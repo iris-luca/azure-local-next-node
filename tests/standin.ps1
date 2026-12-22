@@ -406,6 +406,8 @@ if (-not $Only -or $Only -eq '5') {
     New-Prepared { $Sim.ArcAfter = 'Disconnected' }; $said = Invoke-Case 6 @('yes'); Test-That 'not connected is said' ((Test-Screen 'not connected yet') -and (Test-Screen 'InProgress') -and -not (Test-Screen 'send us these two files'))
     $null = New-Plan $goodAnswers { $Sim.Proxy = 'http://proxy.corp.example:8080' }
     New-Prepared; $null = Invoke-Case 5; Test-That 'with a proxy the proxy is tested' (($Sim.Log -join '|') -match 'tcp proxy.corp.example:8080' -and -not (($Sim.Log -join '|') -match 'tcp login'))
+    New-Prepared { $Sim.Tcp = $false }; $null = Invoke-Case 5; Test-That 'a proxy that does not answer is named, not the way to Azure' ((Test-Screen 'CHECK +Way to proxy.corp.example') -and (Test-Screen 'must reach the proxy of the plan') -and -not (Test-Screen 'out to Azure'))
+    New-Prepared
     $said = Invoke-Case 6 @('yes'); Test-That "the proxy and its exceptions go to Microsoft's command ($said)" (($Sim.Log -join '|') -match 'proxy=http://proxy.corp.example:8080 bypass=localhost,127.0.0.1,\*.corp.example,NODE04,10.20.30.14,NEWCL,10.20.30.\*')
     Test-That 'the exceptions are shown before the yes' (Test-Screen 'Proxy +http://proxy.corp.example:8080, but not for localhost,127.0.0.1,\*.corp.example,NODE04,10.20.30.14,NEWCL,10.20.30.\* .*Register this server now')
     $null = New-Plan (@($goodAnswers[0..2]) + '' + $goodAnswers[4..9]) { $Sim.Proxy = 'http://proxy.corp.example:8080' }

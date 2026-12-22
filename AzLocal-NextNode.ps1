@@ -1144,13 +1144,15 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     # With a proxy, the node reaches Azure only through it, so the way to the proxy is what counts.
     $places = @('login.microsoftonline.com:443', 'management.azure.com:443', 'gbl.his.arc.azure.com:443')
+    $do = 'The firewall must let this server out to Azure.'
     if ("$($new.proxy)" -match '^https?://([^/:]+)(:(\d+))?') {
         $places = @("$($Matches[1]):$(if ($Matches[3]) { $Matches[3] } else { 80 })")
+        $do = 'This server must reach the proxy of the plan. If the proxy is wrong, run part 1 again and copy the plan here.'
     }
     foreach ($place in $places) {
         $to = $place -split ':'
         $open = Read-Try { Test-NetConnection -ComputerName $to[0] -Port ([int]$to[1]) -InformationLevel Quiet 3>$null } $false
-        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" 'The firewall must let this server out to Azure.'
+        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" $do
     }
 }
 

@@ -266,9 +266,9 @@ Please send us the two files `NextNode-Portal-Values.txt` and `NextNode-Result.t
 ## What was tested
 
 - All six parts run against a made-up server in {{tests}} automatic checks, among them every safety lock.
-- Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), with every change made for real: names, ports, VLAN, address, restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 also ran with an enforced Application Control policy, as current clusters have it.
+- Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), and every change was made for real: the computer name, port names that had to be swapped, a VLAN tag, the address, a port that was chosen wrongly and corrected in a second run, the restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 ran there under an enforced Application Control policy, as current clusters have it.
 - The reads of part 1 ran on a node of a real cluster of two physical servers.
-- Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing.
+- Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing. With a plan for another resource group, part 6 stopped.
 - **Not tested yet:** a new registration by part 6 up to the end, and new port names and a VLAN on a physical server. For part 6, the command of Microsoft and all its parameters were compared with the real system.
 
 {{only readme}}

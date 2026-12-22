@@ -1228,13 +1228,15 @@ function Get-NetworkChecks($Plan, $Ports) {
 
 <i>    # With a proxy, the node reaches Azure only through it, so the way to the proxy is what counts.</i>
     $places = @('login.microsoftonline.com:443', 'management.azure.com:443', 'gbl.his.arc.azure.com:443')
+    $do = 'The firewall must let this server out to Azure.'
     if ("$($new.proxy)" -match '^https?://([^/:]+)(:(\d+))?') {
         $places = @("$($Matches[1]):$(if ($Matches[3]) { $Matches[3] } else { 80 })")
+        $do = 'This server must reach the proxy of the plan. If the proxy is wrong, run part 1 again and copy the plan here.'
     }
     foreach ($place in $places) {
         $to = $place -split ':'
         $open = Read-Try { Test-NetConnection -ComputerName $to[0] -Port ([int]$to[1]) -InformationLevel Quiet 3&gt;$null } $false
-        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" 'The firewall must let this server out to Azure.'
+        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" $do
     }
 }
 
@@ -1525,7 +1527,7 @@ FOR MOVING THE VMS LATER
 <p>"Us" is the team that gave you this script. The files hold names, addresses and serial numbers of your servers, but no password. Please do not put them into a public issue on GitHub.</p>
 </section><section class="plain" id="what-was-tested">
 <h2>What was tested</h2>
-<ul><li>All six parts run against a made-up server in 159 automatic checks, among them every safety lock.</li><li>Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), with every change made for real: names, ports, VLAN, address, restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 also ran with an enforced Application Control policy, as current clusters have it.</li><li>The reads of part 1 ran on a node of a real cluster of two physical servers.</li><li>Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing.</li><li><strong>Not tested yet:</strong> a new registration by part 6 up to the end, and new port names and a VLAN on a physical server. For part 6, the command of Microsoft and all its parameters were compared with the real system.</li></ul>
+<ul><li>All six parts run against a made-up server in 160 automatic checks, among them every safety lock.</li><li>Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), and every change was made for real: the computer name, port names that had to be swapped, a VLAN tag, the address, a port that was chosen wrongly and corrected in a second run, the restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 ran there under an enforced Application Control policy, as current clusters have it.</li><li>The reads of part 1 ran on a node of a real cluster of two physical servers.</li><li>Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing. With a plan for another resource group, part 6 stopped.</li><li><strong>Not tested yet:</strong> a new registration by part 6 up to the end, and new port names and a VLAN on a physical server. For part 6, the command of Microsoft and all its parameters were compared with the real system.</li></ul>
 </section><section class="plain" id="the-whole-script">
 <h2>The whole script</h2>
 <p>This is the same file as on GitHub. Use it when you cannot download the file: press the button, paste the text into Notepad, and save it as <code>AzLocal-NextNode.ps1</code> with the file type "All files".</p>
@@ -2676,13 +2678,15 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     # With a proxy, the node reaches Azure only through it, so the way to the proxy is what counts.
     $places = @('login.microsoftonline.com:443', 'management.azure.com:443', 'gbl.his.arc.azure.com:443')
+    $do = 'The firewall must let this server out to Azure.'
     if ("$($new.proxy)" -match '^https?://([^/:]+)(:(\d+))?') {
         $places = @("$($Matches[1]):$(if ($Matches[3]) { $Matches[3] } else { 80 })")
+        $do = 'This server must reach the proxy of the plan. If the proxy is wrong, run part 1 again and copy the plan here.'
     }
     foreach ($place in $places) {
         $to = $place -split ':'
         $open = Read-Try { Test-NetConnection -ComputerName $to[0] -Port ([int]$to[1]) -InformationLevel Quiet 3&gt;$null } $false
-        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" 'The firewall must let this server out to Azure.'
+        New-CheckLine "Way to $($to[0])" $open "port $($to[1])" $do
     }
 }
 
