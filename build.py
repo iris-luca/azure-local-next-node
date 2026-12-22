@@ -16,7 +16,7 @@ import pathlib
 import re
 import sys
 
-VERSION, DATE, TESTS = "1.0.0", "22 December 2026", "160"
+VERSION, DATE, TESTS = "1.0.0", "22 December 2026", "162"
 REPO = "https://github.com/iris-luca/azure-local-next-node"
 RELEASE = REPO + "/releases/latest/download"
 HERE = pathlib.Path(__file__).resolve().parent

@@ -85,7 +85,7 @@
 <div class="scroll"><table class="facts"><tbody><tr><th scope="row">Purpose</th><td>What the new node needs to know is already set up in your current cluster: network, VLAN, port names, DNS, time, virtual switch, Azure. Part 1 reads it, so that nobody has to copy it by hand. It asks for the few values that are new. The result is the plan, and all other parts work with it.</td></tr><tr><th scope="row">Run it on</th><td>One node of the current cluster, signed in as a domain administrator</td></tr><tr><th scope="row">What it changes</th><td>Nothing in the cluster. It writes three files into <code>C:\AzLocal</code>: the plan, the values for the Azure portal, and a log</td></tr><tr><th scope="row">Way back</th><td>Not needed</td></tr></tbody></table></div>
 <div class="command"><pre id="command-1">powershell -ExecutionPolicy Bypass -File C:\AzLocal\AzLocal-NextNode.ps1 -Part 1</pre><button type="button" data-copy="command-1">Copy</button></div>
 <p>It asks these questions. Enter takes the value in the brackets. When you run part 1 again, the brackets hold the answers that you gave the last time.</p>
-<div class="scroll"><table><thead><tr><th scope="col">Question</th><th scope="col">What to answer</th></tr></thead><tbody><tr><td>Computer name of the new node</td><td>A free name of up to 15 letters, digits and hyphens. The script proposes the next one in your row, and asks the domain whether it is free</td></tr><tr><td>Fixed address of the new node</td><td>A free address in the management network. The script looks whether a computer answers there</td></tr><tr><td>VLAN tag of the management network</td><td>Enter, unless the switch ports of the new node are set up in another way</td></tr><tr><td>Name of the new cluster</td><td>The name that you will use in the portal. Enter leaves it open. If the new node uses a proxy, part 6 needs this name</td></tr><tr><td>First of 6 free addresses in a row</td><td>The new cluster needs six addresses of its own, and none from the range of the current cluster. Keep them free for it. Enter leaves it open</td></tr><tr><td>Azure tenant, subscription and region</td><td>The first time, the brackets hold those of the current cluster</td></tr><tr><td>Resource group for the NEW cluster</td><td>A group of its own keeps the new cluster and the current one apart in Azure. The registration makes it when it does not exist. If the person of part 6 has rights on this one group only, make the group in the portal first</td></tr><tr><td>Proxy to the internet</td><td>Enter, unless the new node goes out another way</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th scope="col">Question</th><th scope="col">What to answer</th></tr></thead><tbody><tr><td>Computer name of the new node</td><td>A free name of up to 15 letters, digits and hyphens. The script proposes the next one in your row, and asks the domain whether it is free</td></tr><tr><td>Fixed address of the new node</td><td>A free address in the management network. The script looks whether a computer answers there. When that is the new node itself, because it has this address already, type yes</td></tr><tr><td>VLAN tag of the management network</td><td>Enter, unless the switch ports of the new node are set up in another way</td></tr><tr><td>Name of the new cluster</td><td>The name that you will use in the portal. Enter leaves it open. If the new node uses a proxy, part 6 needs this name</td></tr><tr><td>First of 6 free addresses in a row</td><td>The new cluster needs six addresses of its own, and none from the range of the current cluster. Keep them free for it. Enter leaves it open</td></tr><tr><td>Azure tenant, subscription and region</td><td>The first time, the brackets hold those of the current cluster</td></tr><tr><td>Resource group for the NEW cluster</td><td>A group of its own keeps the new cluster and the current one apart in Azure. The registration makes it when it does not exist. If the person of part 6 has rights on this one group only, make the group in the portal first</td></tr><tr><td>Proxy to the internet</td><td>Enter, unless the new node goes out another way</td></tr></tbody></table></div>
 <details class="screen"><summary>What you will see (example)</summary><pre class="terminal"><span class="cyan">== PART 1 of 6: Read the current cluster and write the plan</span>
   Runs on   a node of the current cluster
   Purpose   Picks up how a node of the current cluster is built: network ports, addresses, VLAN, storage, VMs,
@@ -361,7 +361,8 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
 }
 
 <i># All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs</i>
-<i># part 1 a second time and only presses Enter gets the same plan.</i>
+<i># part 1 a second time and only presses Enter gets the same plan. One word more is needed when the new node already answers at</i>
+<i># its address: yes, it is the new node.</i>
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'
@@ -630,12 +631,19 @@ function Assert-Prepared($Plan) {
     throw "this server is $env:COMPUTERNAME and not yet $($Plan.new.name) with the address $($Plan.new.address). Run part 3 first"
 }
 
+<i># The ports that can be matched: those of which the chip is known. A port that is switched off tells no place. Beside ports of</i>
+<i># the same chip that tell theirs, it would push them out of their order, so it is left out.</i>
+function Select-KnownPorts($Ports) {
+    $told = @($Ports | Where-Object { "$($_.place)" -match '\d' } | ForEach-Object { "$($_.chip)" })
+    return @($Ports | Where-Object { "$($_.chip)" -and ("$($_.place)" -match '\d' -or $told -notcontains "$($_.chip)") })
+}
+
 <i># Which port of this server belongs to which port of the current node: the one with the same chip in the same place. When the</i>
 <i># places are numbered in another way here, or a card does not tell its place, the ports are matched in their order (chip,</i>
 <i># place, hardware address); By says which of the two it was. When the cards differ, there is no match at all, and the</i>
 <i># ports of this server keep their names.</i>
 function Get-PortMap($Plan, $Ports) {
-    $old = @($Plan.ports | Where-Object { "$($_.chip)" }); $new = @($Ports | Where-Object { $_.Chip })
+    $old = @(Select-KnownPorts $Plan.ports); $new = @(Select-KnownPorts $Ports)
     if ($old.Count -eq 0 -or $new.Count -eq 0) { return @() }
     $map = foreach ($port in $old) {
         $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -match '\d' -and $_.Place -eq $port.place })[0]
@@ -1208,10 +1216,11 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     $hops = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' @Quiet | ForEach-Object { $_.NextHop })
     New-CheckLine 'One default gateway' ($hops.Count -eq 1) (Join-Names $hops 'none') `
-        'Only the management port may have a gateway. Run part 3 again.'
+        'Only the management port may have a gateway. Before part 6, run part 3 again. After it, solve the line on DHCP first, or ask us.'
 
     $with = @(Get-DhcpPorts $Ports)
-    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') 'Run part 3 again.'
+    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') `
+        "Before part 6, run part 3 again. After it, enter: Set-NetIPInterface '$($with -join "', '")' -Dhcp Disabled"
 
     $inbox = @($Ports | Where-Object { $_.Maker -match '^Microsoft' } | ForEach-Object { $_.Name })
     New-CheckLine 'Network drivers of the maker' ($inbox.Count -eq 0) (Join-Names $inbox 'all ports') `
@@ -1520,14 +1529,14 @@ FOR MOVING THE VMS LATER
 </section><section class="plain" id="if-something-goes-wrong">
 <h2>If something goes wrong</h2>
 <p>A line that begins with STOP says why a part has ended. It changes nothing after that point, and you can start the part again.</p>
-<div class="scroll"><table><thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead><tbody><tr><td>"running scripts is disabled" or "is not digitally signed"</td><td>A group policy of your domain decides which scripts may run. Ask the person who looks after these policies</td></tr><tr><td>"#requires statement for running as Administrator"</td><td>Open PowerShell as Administrator</td></tr><tr><td>STOP: there is no plan in C:\AzLocal</td><td>The folder was not copied to the new node. Enter the lines that part 1 showed under NEXT</td></tr><tr><td>STOP: this server is not the new node, or it is not ready</td><td>A safety lock. The text names the reason, for example that the server still belongs to a domain. Nothing was changed</td></tr><tr><td>STOP: this window passes no keys on to the script</td><td>You are in a PowerShell session over the network. Sign in at the console of the server or with Remote Desktop, and start the part there</td></tr><tr><td>STOP: this server is registered with Azure Arc already</td><td>A safety lock. After part 6, the name and the network must stay as they are. Look whether the right plan was copied to this server</td></tr><tr><td>STOP: another computer answers at the address</td><td>The planned address is in use. Run part 1 again, choose another address, and copy the folder again</td></tr><tr><td>After part 3, the node has no network</td><td>The address is on the wrong port, or the VLAN is wrong. Run part 3 again at the console and choose another port. For another VLAN, begin with part 1</td></tr><tr><td>STOP: no drive was erased</td><td>A safety lock of part 4. The text names the reason</td></tr><tr><td>The server is not connected yet</td><td>Wait ten minutes and run part 6 again. If it stays so, run <code>Collect-ArcBootstrapSupportLogs</code> and send us its file</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead><tbody><tr><td>"running scripts is disabled" or "is not digitally signed"</td><td>A group policy of your domain decides which scripts may run. Ask the person who looks after these policies</td></tr><tr><td>"#requires statement for running as Administrator"</td><td>Open PowerShell as Administrator</td></tr><tr><td>STOP: there is no plan in C:\AzLocal</td><td>The folder was not copied to the new node. Enter the lines that part 1 showed under NEXT</td></tr><tr><td>STOP: this server is not the new node, or it is not ready</td><td>A safety lock. The text names the reason, for example that the server still belongs to a domain. Nothing was changed</td></tr><tr><td>STOP: this window passes no keys on to the script</td><td>You are in a PowerShell session over the network. Sign in at the console of the server or with Remote Desktop, and start the part there</td></tr><tr><td>STOP: this server is registered with Azure Arc already</td><td>A safety lock. After part 6, the name and the network must stay as they are. Look whether the right plan was copied to this server. When only DHCP is still on at a port, no new installation is needed: part 5 shows the command that switches it off</td></tr><tr><td>STOP: another computer answers at the address</td><td>The planned address is in use. Run part 1 again, choose another address, and copy the folder again</td></tr><tr><td>After part 3, the node has no network</td><td>The address is on the wrong port, or the VLAN is wrong. Run part 3 again at the console and choose another port. For another VLAN, begin with part 1</td></tr><tr><td>STOP: no drive was erased</td><td>A safety lock of part 4. The text names the reason</td></tr><tr><td>The server is not connected yet</td><td>Wait ten minutes and run part 6 again. If it stays so, run <code>Collect-ArcBootstrapSupportLogs</code> and send us its file</td></tr></tbody></table></div>
 </section><section class="plain" id="send-us-the-result">
 <h2>Send us the result</h2>
 <p>Please send us the two files <code>NextNode-Portal-Values.txt</code> and <code>NextNode-Result.txt</code> from the folder <code>C:\AzLocal</code> of the new node. If a part has stopped and you cannot solve it, send us the whole folder: its log holds everything that was shown on the screen.</p>
 <p>"Us" is the team that gave you this script. The files hold names, addresses and serial numbers of your servers, but no password. Please do not put them into a public issue on GitHub.</p>
 </section><section class="plain" id="what-was-tested">
 <h2>What was tested</h2>
-<ul><li>All six parts run against a made-up server in 160 automatic checks, among them every safety lock.</li><li>Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), and every change was made for real: the computer name, port names that had to be swapped, a VLAN tag, the address, a port that was chosen wrongly and corrected in a second run, the restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 ran there under an enforced Application Control policy, as current clusters have it.</li><li>The reads of part 1 ran on a node of a real cluster of two physical servers.</li><li>Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing. With a plan for another resource group, part 6 stopped.</li><li><strong>Not tested yet:</strong> a new registration by part 6 up to the end, and new port names and a VLAN on a physical server. For part 6, the command of Microsoft and all its parameters were compared with the real system.</li></ul>
+<ul><li>All six parts run against a made-up server in 162 automatic checks, among them every safety lock.</li><li>Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), and every change was made for real: the computer name, port names that had to be swapped, a VLAN tag, the address, a port that was chosen wrongly and corrected in a second run, the restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 ran there under an enforced Application Control policy, as current clusters have it.</li><li>The reads of part 1 ran on a node of a real cluster of two physical servers.</li><li>Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing. With a plan for another resource group, part 6 stopped.</li><li><strong>Not tested yet:</strong> a new registration by part 6 up to the end, and, on a physical server, new port names and a VLAN. For part 6, the command of Microsoft and all its parameters were compared with the real system.</li></ul>
 </section><section class="plain" id="the-whole-script">
 <h2>The whole script</h2>
 <p>This is the same file as on GitHub. Use it when you cannot download the file: press the button, paste the text into Notepad, and save it as <code>AzLocal-NextNode.ps1</code> with the file type "All files".</p>
@@ -1987,7 +1996,8 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
 }
 
 # All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs
-# part 1 a second time and only presses Enter gets the same plan.
+# part 1 a second time and only presses Enter gets the same plan. One word more is needed when the new node already answers at
+# its address: yes, it is the new node.
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'
@@ -2203,12 +2213,19 @@ function Assert-Prepared($Plan) {
     throw "this server is $env:COMPUTERNAME and not yet $($Plan.new.name) with the address $($Plan.new.address). Run part 3 first"
 }
 
+# The ports that can be matched: those of which the chip is known. A port that is switched off tells no place. Beside ports of
+# the same chip that tell theirs, it would push them out of their order, so it is left out.
+function Select-KnownPorts($Ports) {
+    $told = @($Ports | Where-Object { "$($_.place)" -match '\d' } | ForEach-Object { "$($_.chip)" })
+    return @($Ports | Where-Object { "$($_.chip)" -and ("$($_.place)" -match '\d' -or $told -notcontains "$($_.chip)") })
+}
+
 # Which port of this server belongs to which port of the current node: the one with the same chip in the same place. When the
 # places are numbered in another way here, or a card does not tell its place, the ports are matched in their order (chip,
 # place, hardware address); By says which of the two it was. When the cards differ, there is no match at all, and the
 # ports of this server keep their names.
 function Get-PortMap($Plan, $Ports) {
-    $old = @($Plan.ports | Where-Object { "$($_.chip)" }); $new = @($Ports | Where-Object { $_.Chip })
+    $old = @(Select-KnownPorts $Plan.ports); $new = @(Select-KnownPorts $Ports)
     if ($old.Count -eq 0 -or $new.Count -eq 0) { return @() }
     $map = foreach ($port in $old) {
         $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -match '\d' -and $_.Place -eq $port.place })[0]
@@ -2658,10 +2675,11 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     $hops = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' @Quiet | ForEach-Object { $_.NextHop })
     New-CheckLine 'One default gateway' ($hops.Count -eq 1) (Join-Names $hops 'none') `
-        'Only the management port may have a gateway. Run part 3 again.'
+        'Only the management port may have a gateway. Before part 6, run part 3 again. After it, solve the line on DHCP first, or ask us.'
 
     $with = @(Get-DhcpPorts $Ports)
-    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') 'Run part 3 again.'
+    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') `
+        "Before part 6, run part 3 again. After it, enter: Set-NetIPInterface '$($with -join "', '")' -Dhcp Disabled"
 
     $inbox = @($Ports | Where-Object { $_.Maker -match '^Microsoft' } | ForEach-Object { $_.Name })
     New-CheckLine 'Network drivers of the maker' ($inbox.Count -eq 0) (Join-Names $inbox 'all ports') `

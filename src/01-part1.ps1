@@ -213,7 +213,8 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
 }
 
 # All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs
-# part 1 a second time and only presses Enter gets the same plan.
+# part 1 a second time and only presses Enter gets the same plan. One word more is needed when the new node already answers at
+# its address: yes, it is the new node.
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'

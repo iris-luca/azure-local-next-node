@@ -19,10 +19,11 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     $hops = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' @Quiet | ForEach-Object { $_.NextHop })
     New-CheckLine 'One default gateway' ($hops.Count -eq 1) (Join-Names $hops 'none') `
-        'Only the management port may have a gateway. Run part 3 again.'
+        'Only the management port may have a gateway. Before part 6, run part 3 again. After it, solve the line on DHCP first, or ask us.'
 
     $with = @(Get-DhcpPorts $Ports)
-    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') 'Run part 3 again.'
+    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') `
+        "Before part 6, run part 3 again. After it, enter: Set-NetIPInterface '$($with -join "', '")' -Dhcp Disabled"
 
     $inbox = @($Ports | Where-Object { $_.Maker -match '^Microsoft' } | ForEach-Object { $_.Name })
     New-CheckLine 'Network drivers of the maker' ($inbox.Count -eq 0) (Join-Names $inbox 'all ports') `

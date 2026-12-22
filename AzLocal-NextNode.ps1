@@ -453,7 +453,8 @@ function Read-Value([string]$Question, [string]$Proposal, [string]$Pattern) {
 }
 
 # All questions about the new node. $Before holds the answers of an earlier run. All of them are proposed again: whoever runs
-# part 1 a second time and only presses Enter gets the same plan.
+# part 1 a second time and only presses Enter gets the same plan. One word more is needed when the new node already answers at
+# its address: yes, it is the new node.
 function Read-NewAnswers($Network, [string]$Cluster, $Azure, $Before) {
     $earlier = { param($name, $else) if ($Before) { "$($Before.$name)" } else { "$else" } }
     Write-Head 'The new node. Enter takes the value in [ ].'
@@ -669,12 +670,19 @@ function Assert-Prepared($Plan) {
     throw "this server is $env:COMPUTERNAME and not yet $($Plan.new.name) with the address $($Plan.new.address). Run part 3 first"
 }
 
+# The ports that can be matched: those of which the chip is known. A port that is switched off tells no place. Beside ports of
+# the same chip that tell theirs, it would push them out of their order, so it is left out.
+function Select-KnownPorts($Ports) {
+    $told = @($Ports | Where-Object { "$($_.place)" -match '\d' } | ForEach-Object { "$($_.chip)" })
+    return @($Ports | Where-Object { "$($_.chip)" -and ("$($_.place)" -match '\d' -or $told -notcontains "$($_.chip)") })
+}
+
 # Which port of this server belongs to which port of the current node: the one with the same chip in the same place. When the
 # places are numbered in another way here, or a card does not tell its place, the ports are matched in their order (chip,
 # place, hardware address); By says which of the two it was. When the cards differ, there is no match at all, and the
 # ports of this server keep their names.
 function Get-PortMap($Plan, $Ports) {
-    $old = @($Plan.ports | Where-Object { "$($_.chip)" }); $new = @($Ports | Where-Object { $_.Chip })
+    $old = @(Select-KnownPorts $Plan.ports); $new = @(Select-KnownPorts $Ports)
     if ($old.Count -eq 0 -or $new.Count -eq 0) { return @() }
     $map = foreach ($port in $old) {
         $same = @($new | Where-Object { $_.Chip -eq $port.chip -and $_.Place -match '\d' -and $_.Place -eq $port.place })[0]
@@ -1124,10 +1132,11 @@ function Get-NetworkChecks($Plan, $Ports) {
 
     $hops = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' @Quiet | ForEach-Object { $_.NextHop })
     New-CheckLine 'One default gateway' ($hops.Count -eq 1) (Join-Names $hops 'none') `
-        'Only the management port may have a gateway. Run part 3 again.'
+        'Only the management port may have a gateway. Before part 6, run part 3 again. After it, solve the line on DHCP first, or ask us.'
 
     $with = @(Get-DhcpPorts $Ports)
-    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') 'Run part 3 again.'
+    New-CheckLine 'No port with DHCP' ($with.Count -eq 0) (Join-Names $with 'none') `
+        "Before part 6, run part 3 again. After it, enter: Set-NetIPInterface '$($with -join "', '")' -Dhcp Disabled"
 
     $inbox = @($Ports | Where-Object { $_.Maker -match '^Microsoft' } | ForEach-Object { $_.Name })
     New-CheckLine 'Network drivers of the maker' ($inbox.Count -eq 0) (Join-Names $inbox 'all ports') `

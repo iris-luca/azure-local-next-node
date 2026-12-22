@@ -67,7 +67,7 @@ It asks these questions. Enter takes the value in the brackets. When you run par
 | Question | What to answer |
 |---|---|
 | Computer name of the new node | A free name of up to 15 letters, digits and hyphens. The script proposes the next one in your row, and asks the domain whether it is free |
-| Fixed address of the new node | A free address in the management network. The script looks whether a computer answers there |
+| Fixed address of the new node | A free address in the management network. The script looks whether a computer answers there. When that is the new node itself, because it has this address already, type yes |
 | VLAN tag of the management network | Enter, unless the switch ports of the new node are set up in another way |
 | Name of the new cluster | The name that you will use in the portal. Enter leaves it open. If the new node uses a proxy, part 6 needs this name |
 | First of 6 free addresses in a row | The new cluster needs six addresses of its own, and none from the range of the current cluster. Keep them free for it. Enter leaves it open |
@@ -251,7 +251,7 @@ A line that begins with STOP says why a part has ended. It changes nothing after
 | STOP: there is no plan in C:\AzLocal | The folder was not copied to the new node. Enter the lines that part 1 showed under NEXT |
 | STOP: this server is not the new node, or it is not ready | A safety lock. The text names the reason, for example that the server still belongs to a domain. Nothing was changed |
 | STOP: this window passes no keys on to the script | You are in a PowerShell session over the network. Sign in at the console of the server or with Remote Desktop, and start the part there |
-| STOP: this server is registered with Azure Arc already | A safety lock. After part 6, the name and the network must stay as they are. Look whether the right plan was copied to this server |
+| STOP: this server is registered with Azure Arc already | A safety lock. After part 6, the name and the network must stay as they are. Look whether the right plan was copied to this server. When only DHCP is still on at a port, no new installation is needed: part 5 shows the command that switches it off |
 | STOP: another computer answers at the address | The planned address is in use. Run part 1 again, choose another address, and copy the folder again |
 | After part 3, the node has no network | The address is on the wrong port, or the VLAN is wrong. Run part 3 again at the console and choose another port. For another VLAN, begin with part 1 |
 | STOP: no drive was erased | A safety lock of part 4. The text names the reason |
@@ -269,7 +269,7 @@ Please send us the two files `NextNode-Portal-Values.txt` and `NextNode-Result.t
 - Parts 1 to 5 ran on two virtual machines with a real Azure Local system (build 26100), and every change was made for real: the computer name, port names that had to be swapped, a VLAN tag, the address, a port that was chosen wrongly and corrected in a second run, the restart, and the wipe of four drives that carried the storage pool of another cluster. Part 1 ran there under an enforced Application Control policy, as current clusters have it.
 - The reads of part 1 ran on a node of a real cluster of two physical servers.
 - Parts 2 to 6 ran at the iDRAC console of a physical server that was prepared and registered already. They recognised that, and changed nothing. With a plan for another resource group, part 6 stopped.
-- **Not tested yet:** a new registration by part 6 up to the end, and new port names and a VLAN on a physical server. For part 6, the command of Microsoft and all its parameters were compared with the real system.
+- **Not tested yet:** a new registration by part 6 up to the end, and, on a physical server, new port names and a VLAN. For part 6, the command of Microsoft and all its parameters were compared with the real system.
 
 {{only readme}}
 ## In this repository

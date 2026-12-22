@@ -297,6 +297,11 @@ if (-not $Only -or $Only -eq '2') {
             elseif ($p.Desc -like 'Mellanox*') { $p.Desc = 'QLogic FastLinQ QL41262-DE 25GbE Adapter (VBD Client)'; $p.Pnp = 'QEBDRV\L2ND&PCI_80701077&SUBSYS_0001&REV_02\5&3'; $p.NoPlace = $true } } }
     $plan = New-Plan $goodAnswers $qlogic; New-Machine 'new'; & $qlogic; $said = Invoke-Case 2
     Test-That "QLogic cards are found and matched in the order of their hardware addresses ($said)" (@($plan.ports).Count -eq 4 -and (Test-Screen 'Port2 +pNIC01 +Management') -and (Test-Screen 'Port1 +pNIC02 +Management') -and (Test-Screen 'Ethernet 3 +SMB01 +Storage') -and (Test-Screen 'matched in their order'))
+    # one card with four ports; the current node has the two unused ones switched off, and they tell no place
+    $oneCard = { $fn = 0; foreach ($p in @($Sim.Ports | Where-Object { $_.Pnp -like 'PCI*' } | Sort-Object { $_.Mac })) { $p.Desc = 'Intel X710'; $p.Pnp = 'PCI\VEN_8086&DEV_1572'; $p.Bus = 26; $p.Fn = $fn++ } }
+    $null = New-Plan $goodAnswers { & $oneCard; foreach ($p in $Sim.Ports) { if ($p.Index -in 13, 14) { $p.Name = "NIC$($p.Index)"; $p.Status = 'Disabled'; $p.NoPlace = $true } } }
+    New-Machine 'new'; & $oneCard; $said = Invoke-Case 2
+    Test-That "ports that are switched off on the current node push no name onto another port ($said)" ((Test-Screen 'Port2 +pNIC01 +Management') -and (Test-Screen 'Port1 +pNIC02 +Management') -and -not (Test-Screen 'Ethernet \d +(pNIC|NIC)') -and (Test-Screen 'was found for NIC13, NIC14'))
     $null = New-Plan $goodAnswers { $Sim.Ports[3].Pnp = 'ROOT\UNKNOWN' }; New-Machine 'new'; $Sim.Ports[3].Pnp = 'ROOT\UNKNOWN'; $null = Invoke-Case 2
     Test-That 'a port of the current node without a partner here is named' (Test-Screen 'No port of this server was found for SMB01\.')
     $null = New-Plan
@@ -402,6 +407,8 @@ if (-not $Only -or $Only -eq '5') {
     Test-That "a server that is registered in another place is not called ready ($said)" ($said -match 'another place than planned: in the resource group rg-other.*The plan says rg-newcl' -and -not ($Sim.Log -match '^arc') -and -not (Test-Screen 'Part 6 is done'))
     New-Prepared { $Sim.Arc = 'Disconnected' }; $said = Invoke-Case 6 @('yes'); Test-That "a registered server without a connection is not registered again ($said)" (-not ($Sim.Log -match '^arc') -and (Test-Screen 'not connected yet'))
     New-Prepared { $Sim.Arc = 'Disconnected'; $Sim.ArcPlace = @('', '', '') }; $said = Invoke-Case 6 @('yes'); Test-That "an agent that is there but not registered: the server is registered ($said)" (($Sim.Log -match '^arc').Count -eq 1 -and (Test-Screen 'registered with Azure Arc and connected'))
+    New-Prepared { $Sim.Arc = 'Connected'; $p = Get-FakePort 13; $p.Status = 'Up'; $p.Dhcp = 'Enabled' }; $null = Invoke-Case 6
+    Test-That 'DHCP on a port of a registered server: the command that ends it is shown' ((Test-Screen 'CHECK +No port with DHCP +SMB01') -and (Test-Screen "After it, enter: Set-NetIPInterface 'SMB01' -Dhcp Disabled"))
     New-Prepared { $Sim.ArcCommand = $false }; Test-That 'without the command it says what to do' ((Invoke-Case 6 @('yes')) -match 'not there yet')
     New-Prepared { $Sim.ArcAfter = 'Disconnected' }; $said = Invoke-Case 6 @('yes'); Test-That 'not connected is said' ((Test-Screen 'not connected yet') -and (Test-Screen 'InProgress') -and -not (Test-Screen 'send us these two files'))
     $null = New-Plan $goodAnswers { $Sim.Proxy = 'http://proxy.corp.example:8080' }
